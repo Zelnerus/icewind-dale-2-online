@@ -20,7 +20,7 @@
 &nbsp;
 [![Telegram](https://img.shields.io/badge/Telegram-@z1rk3r-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/z1rk3r)
 
-[SHA-256](SHA256SUMS.txt) · [Build from source](BUILD.md) · [Third-party notices](NOTICES.txt)
+[Changelog](CHANGELOG.md) · [SHA-256](SHA256SUMS.txt) · [Build from source](BUILD.md) · [Third-party notices](NOTICES.txt)
 
 </div>
 

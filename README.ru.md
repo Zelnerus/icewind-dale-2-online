@@ -12,7 +12,7 @@
 &nbsp;
 [![Telegram](https://img.shields.io/badge/Telegram-@z1rk3r-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/z1rk3r)
 
-[Контрольные суммы (SHA-256)](SHA256SUMS.txt) · [Сборка из исходников](BUILD.md) · [Сторонние компоненты](NOTICES.txt)
+[История изменений](CHANGELOG.md) · [Контрольные суммы (SHA-256)](SHA256SUMS.txt) · [Сборка из исходников](BUILD.md) · [Сторонние компоненты](NOTICES.txt)
 
 </div>
 

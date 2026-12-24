@@ -1,0 +1,15 @@
+__pycache__/
+*.log
+*.ini
+*.exe
+*.zip
+*.def
+*.dll
+!bin/dplayx.dll
+*.pub
+*.pem
+*.key
+build/
+dist/
+*.spec
+!download/IWD2-Online-v1.2-Setup.exe

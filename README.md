@@ -1,0 +1,52 @@
+<div align="center">
+
+# ❄ Icewind Dale II Online
+
+**Play the classic campaign together on Windows**
+
+![Windows](https://img.shields.io/badge/Windows-x64-245680) ![IWD2](https://img.shields.io/badge/IWD2-2.01.101615-365372) ![HUD](https://img.shields.io/badge/1920×1080-Centered_HUD-177767)
+
+[**Download the Windows installer · v1.2**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.2/download/IWD2-Online-v1.2-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
+
+</div>
+
+Host a TCP/IP game over a LAN or a shared Radmin VPN network. The installer creates a separate copy of Icewind Dale II with a native 1920×1080 viewport and a centered bottom interface. Your original installation stays in place.
+
+> **Bring your own game.** This unofficial mod contains no game executable, maps, artwork or saves. The Windows installer is unsigned. [Verify its SHA-256](SHA256SUMS.txt) or [run from source](BUILD.md).
+
+## Start a party
+
+1. Close the game. Each player downloads the same installer and selects the folder containing `IWD2.exe`. Use a short writable ASCII path such as `C:\Games\IWD2`. Allow space for a second copy and an internet connection for the two mods.
+2. Select **Install**. After all six checks turn green, click **Open folder** and start `IWD2.exe` from the new `-Online-1.2` folder.
+3. Join the same trusted LAN or private VPN. In the game, choose **Game mode → Protocol → TCP/IP**.
+
+| Host | Joining player |
+| --- | --- |
+| Choose Create / Load Game → New Game. Wait in the lobby. | Enter the host’s LAN or VPN IPv4 address under Server Address and select Join. Try `0` for automatic discovery. |
+
+Use the same game build and mods on every PC. Keep sessions on trusted networks. This transport does not encrypt game traffic. The installer does not change firewall rules. If necessary, allow the new game executable on the trusted network for TCP and UDP port **27272**. No public port forwarding is needed for a shared LAN.
+
+## Compatibility
+
+| Input | Installer behavior |
+| --- | --- |
+| Tested Russian 2.01.101615 EXE and local `Data` + `CD2\Data` | Checks the executable hash and data layout, then builds a copy |
+| Matching v1.0 online setup | Uses the same process, no intermediate patch required |
+| Recognized widescreen executable | Stops to avoid double patching |
+| Different executable, missing resources, other editions | Unsupported until verified. A matching version label alone is insufficient |
+
+The [checker](check.py) lists the exact accepted SHA-256. A match does not guarantee that other mods are compatible. Artwork and fonts retain their original pixel sizes. For rollback, launch the original game. Copy any new saves you want to keep before removing a modded folder.
+
+## When something goes wrong
+
+- **Installation failed** — the help window shows a prompt you can paste into ChatGPT or another assistant. Automatic clipboard copying is optional and replaces the previous clipboard contents. Review it first. No prompt is sent automatically. AI suggestions may be wrong.
+- **No lobby** — try the direct VPN address. Look in `iwd2_online.log` on both PCs for `Patched IWD2.exe call site`, then `HOST started session` or `Client successfully joined`. Redact IPs, player names and session names before sharing excerpts.
+- **Different edition** — [open an issue](https://github.com/Zelnerus/icewind-dale-2-online/issues/new) with the hash, file size, language, distribution and failed step. Do not upload game files, keys or full logs.
+
+## Credits & scope
+
+The installer downloads verified releases of [Gibberlings Three Widescreen v3.08](https://github.com/Gibberlings3/widescreen/releases/tag/v3.08) and [cnc-ddraw v7.1.0.0](https://github.com/FunkyFr3sh/cnc-ddraw/releases/tag/v7.1.0.0). [The HUD script](hud.py) shifts the original panels and hitboxes together by 448 pixels. [The network module](src/iwd2_dplayx.c) implements the DirectPlay calls used by this build.
+
+Online play was reported working on the original v1.0 setup. The v1.2 installer and generated files were tested locally. A complete multiplayer campaign with the new installer has not been verified.
+
+[Build instructions](BUILD.md) · [Third-party notices](NOTICES.txt)

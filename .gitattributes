@@ -1,0 +1,5 @@
+*.cmd text eol=crlf
+*.dll binary
+*.py text eol=lf
+*.md text eol=lf
+*.exe binary

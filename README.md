@@ -47,7 +47,28 @@
 | --- | --- | --- |
 | **Classic `2.01.101615`** | ✅ Verified / Проверено | Full HD 1920×1080 + centered HUD + Online multiplayer (`IWD2.exe`) |
 | **`ReBuild (19.07.26)`** | ✅ Verified / Проверено | Full HD 1920×1080 + centered HUD + Online multiplayer (`IWD2EE.exe`) |
-| **Other / unknown IWD2 build**<br>*(другая или неуказанная версия)* | ⚠️ At your own risk<br>*(на свой страх и риск)* | You can still try installing — the installer warns you and creates a separate `-Online-1.7` copy without touching your original game.<br>Можно попробовать поставить и без совпадения версии — установщик предупредит и соберёт отдельную копию `-Online-1.7`, не трогая оригинал. |
+| **Other `v2.01` / unlisted builds**<br>*(GOG, 1С, Акелла, репаки, сборки с модами)* | ⚠️ At your own risk<br>*(на свой страх и риск)* | Works on most `v2.01` editions — the installer warns you and builds a separate `-Online-1.7` copy without touching the original.<br>Обычно работает на большинстве сборок `v2.01` — установщик предупредит и соберёт отдельную копию `-Online-1.7`, не трогая оригинал. |
+
+<details>
+<summary><b>⚙️ Что значит «другая сборка» и как она ставится — технические детали (RU / EN)</b></summary>
+
+<br>
+
+**Русский** — Если `IWD2.exe` не совпадает с проверенными SHA-256 (`2.01.101615` или `ReBuild 19.07.26`), установщик помечает сборку **«на свой риск»** и всё равно собирает отдельную копию `-Online-1.7` (оригинальная папка не меняется):
+
+- **Сетевая игра (`dplayx.dll`):** патчит точку вызова DirectPlay `CoCreateInstance` по адресу `0x007A4DEC` (`FF 15 9C 75 84 00` → прямой `CALL`-хук, чтобы не конфликтовать с IAT-хуком `cnc-ddraw`). Работает на большинстве сборок `v2.01` (GOG, 1С, Акелла, Фаргус, фанатские репаки) с тем же смещением. На старых `2.00` или пересобранных NoCD с другими байтами патч безопасно пропускается (видно в `iwd2_online.log`).
+- **Full HD `1920×1080` (`Widescreen v3.08` + `cnc-ddraw`):** запускает Widescreen Mod `v3.08` с обёрткой `PATCH_TRY` вокруг перекомпиляции `.BCS`-скриптов, чтобы кастомные скрипты модов (например, IEex / `53IMPHRC.BCS`) не прерывали установку. Конфликт возможен, если в сборке уже стоит другой widescreen-мод или сторонний графический враппер вместо `cnc-ddraw`.
+- **Центрирование панели (`hud.py`, +448 px):** сдвигает стандартные `.MOS`/`.CHU`-файлы нижней 800-пиксельной панели вместе с хитбоксами кнопок на `448 px` — работает независимо от языка и локализации. Не подойдёт только для сборок с полностью перерисованным сторонним GUI.
+
+---
+
+**English** — When `IWD2.exe` does not match a verified SHA-256 (`2.01.101615` or `ReBuild 19.07.26`), the installer flags the build as **at your own risk** and installs selected components into a separate `-Online-1.7` copy (your original folder is never modified):
+
+- **Multiplayer (`dplayx.dll`):** patches the DirectPlay `CoCreateInstance` call site at `0x007A4DEC` (`FF 15 9C 75 84 00` → direct `CALL` hook, avoiding `cnc-ddraw` IAT hook conflicts). Works on most `v2.01` builds (GOG, localized editions, repacks) sharing this binary layout. If an older (`2.00`) or heavily altered NoCD EXE has different bytes at `0x007A4DEC`, the hook is skipped safely (visible in `iwd2_online.log`).
+- **Full HD `1920×1080` (`Widescreen v3.08` + `cnc-ddraw`):** runs Widescreen Mod `v3.08` with a `PATCH_TRY` wrapper around `.BCS` script recompilation so custom mod scripts (e.g. IEex / `53IMPHRC.BCS`) do not abort patching. Conflicts are mainly possible if another widescreen mod or a non-`cnc-ddraw` graphics wrapper is already installed.
+- **Centered HUD (`hud.py`, +448 px):** shifts standard 800 px bottom-bar `.MOS`/`.CHU` assets and click hitboxes together by `448 px`, independent of game language. Incompatible only with custom UI overhauls that replace the standard bottom panel layout.
+
+</details>
 
 > **Bring your own game / Нужна своя копия игры.** This unofficial fan mod contains no game files, maps or saves. The Windows installer is unsigned — [verify its SHA-256](SHA256SUMS.txt) or [build from source](BUILD.md).
 

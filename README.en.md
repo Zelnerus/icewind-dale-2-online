@@ -60,6 +60,14 @@ The check covers known files and selected video settings. The destination appear
 
 The [checker](check.py) lists the exact accepted SHA-256 hashes. A match does not guarantee that other mods are compatible. Artwork and fonts retain their original pixel sizes. For rollback, launch the original game. Copy any new saves you want to keep before removing a modded folder.
 
+### Technical notes on unlisted / custom builds
+
+When `IWD2.exe` is not in the verified SHA-256 table, the installer still builds a separate `-Online-1.7` copy without touching your original installation:
+
+- **Multiplayer (`dplayx.dll`):** patches the DirectPlay `CoCreateInstance` call site at `0x007A4DEC` (`FF 15 9C 75 84 00` → direct `CALL` hook, avoiding `cnc-ddraw` IAT hook conflicts). Works on most `v2.01` builds (GOG, localized editions, repacks) sharing this layout; if an older (`2.00`) or heavily altered NoCD EXE has different bytes, the hook is skipped safely.
+- **Full HD `1920×1080` (`Widescreen v3.08` + `cnc-ddraw`):** wraps `.BCS` script recompilation in `PATCH_TRY` so custom mod scripts (e.g. IEex / `53IMPHRC.BCS`) do not abort patching. Conflicts are mainly possible if another widescreen mod or non-`cnc-ddraw` wrapper is already installed.
+- **Centered HUD (`hud.py`, +448 px):** shifts standard 800 px bottom-bar `.MOS`/`.CHU` resources and hitboxes by `448 px` regardless of game language; incompatible only with custom UI overhauls that redesign the bottom bar.
+
 ## When something goes wrong
 
 - **Installation failed** — read the message below the components. **Ask ChatGPT for help** opens a preview. Only **Copy for ChatGPT** changes the clipboard. Paste the text into a chat yourself if you want help. No report is sent automatically. AI suggestions may be wrong.

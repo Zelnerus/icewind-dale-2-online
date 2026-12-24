@@ -163,7 +163,7 @@ INCLUDE ~widescreen/lib/patch_mos.tpa~
 
 
 def destination(source):
-    return source.with_name(source.name + "-Online-1.6")
+    return source.with_name(source.name + "-Online-1.7")
 
 
 def preflight(source, target):

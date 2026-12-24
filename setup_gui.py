@@ -70,8 +70,8 @@ ERRORS = [
     ),
     (
         "Destination",
-        "Копия -Online-1.6 уже есть. Выберите её через «Выбрать папку» и повторите проверку.",
-        "An -Online-1.6 copy exists. Browse to it and check again.",
+        "Копия -Online-1.7 уже есть. Выберите её через «Выбрать папку» и повторите проверку.",
+        "An -Online-1.7 copy exists. Browse to it and check again.",
     ),
     (
         "Use a short",
@@ -170,7 +170,7 @@ def prompt(exc, step, log, lang):
         [
             intro,
             "https://github.com/Zelnerus/icewind-dale-2-online",
-            "v1.6  /  Windows " + platform.version(),
+            "v1.7  /  Windows " + platform.version(),
             STEPS[step][lang],
             describe(exc, step)[lang],
             type(exc).__name__ + (f" ({code})" if isinstance(code, int) else ""),
@@ -232,7 +232,7 @@ class Window:
         self.step = 0
         self.report = ""
         self.path.trace_add("write", self.reset)
-        root.title("Icewind Dale II Online   /   1.6")
+        root.title("Icewind Dale II Online   /   1.7")
         root.configure(bg=BG)
         root.iconbitmap(str(SKIN / "icewind.ico"))
         root.resizable(False, False)
@@ -366,6 +366,23 @@ class Window:
         if folder:
             self.path.set(folder)
             self.entry.xview_moveto(1)
+            self.check_now()
+
+    def check_now(self):
+        if self.state == "busy":
+            return
+        raw = self.path.get().strip().strip('"')
+        if not raw:
+            return
+        self.source = Path(raw).absolute()
+        self.state = "busy"
+        self.step = 0
+        self.render()
+        threading.Thread(
+            target=self.worker,
+            args=(self.source, None, self.want_fullhd, self.want_online),
+            daemon=True,
+        ).start()
 
     def _badge_text(self):
         t = self.tr
@@ -381,8 +398,8 @@ class Window:
             return t("⚠ ReBuild · изменённые файлы", "⚠ ReBuild · modified files"), RED
         return (
             t(
-                "⚠ Неизвестная версия · на свой страх и риск",
-                "⚠ Unknown build · at your own risk",
+                "⚠ Неизвестная версия (на свой риск)",
+                "⚠ Unknown build (at your own risk)",
             ),
             RED,
         )

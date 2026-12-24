@@ -7,6 +7,8 @@
 [![Главная страница](https://img.shields.io/badge/🏠_Главная-Main-245680?style=for-the-badge)](README.md)
 &nbsp;
 [![English Guide](https://img.shields.io/badge/🇬🇧_Full_Guide-English-365372?style=for-the-badge)](README.en.md)
+&nbsp;
+[![Telegram](https://img.shields.io/badge/Telegram-@z1rk3r-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/z1rk3r)
 
 [Контрольные суммы (SHA-256)](SHA256SUMS.txt) · [Сборка из исходников](BUILD.md) · [Сторонние компоненты](NOTICES.txt)
 
@@ -14,7 +16,11 @@
 
 ---
 
-Для совместной игры нужны своя копия Icewind Dale II у каждого участника, одинаковые версии игры и модов, общая локальная сеть или частная сеть Radmin VPN. В установщике нет самой игры. Он не подписан цифровым сертификатом. Исходники и [инструкция по сборке](BUILD.md) доступны для проверки.
+Для совместной игры по сети (кооператива через локальную сеть или Radmin VPN на Windows 10/11) нужны своя копия Icewind Dale II у каждого участника и одинаковые версии игры и модов. Установщик добавляет фикс DirectPlay (`dplayx.dll`, один порт `27272`) и широкоформатный мод **Full HD 1920×1080** с панелью по центру. В установщике нет самой игры. Он не подписан цифровым сертификатом. Исходники и [инструкция по сборке](BUILD.md) доступны для проверки.
+
+<p align="center">
+  <img src="docs/screenshots/installer-ru.png" alt="Установщик Icewind Dale II Online (русский интерфейс)" width="760" />
+</p>
 
 ### Что нового в v1.7
 

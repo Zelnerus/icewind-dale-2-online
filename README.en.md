@@ -7,6 +7,8 @@
 [![Main Page](https://img.shields.io/badge/🏠_Main_Page-Главная-245680?style=for-the-badge)](README.md)
 &nbsp;
 [![Инструкция на русском](https://img.shields.io/badge/🇷🇺_Инструкция-Русский-2ea44f?style=for-the-badge)](README.ru.md)
+&nbsp;
+[![Telegram](https://img.shields.io/badge/Telegram-@z1rk3r-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/z1rk3r)
 
 [Verify SHA-256](SHA256SUMS.txt) · [Build from source](BUILD.md) · [Third-party notices](NOTICES.txt)
 
@@ -14,7 +16,11 @@
 
 ---
 
-Host a TCP/IP game over a LAN or a shared Radmin VPN network. The installer creates a separate copy of Icewind Dale II with a native 1920×1080 viewport, a centered bottom interface, and/or single-port online multiplayer. Your original installation stays untouched.
+Host a TCP/IP co-op game on Windows 10/11 over a LAN or a shared Radmin VPN network without legacy DirectPlay issues. The installer creates a separate copy of Icewind Dale II with a native 1920×1080 widescreen viewport, a centered bottom interface, and/or single-port online multiplayer (`dplayx.dll`). Your original installation stays untouched.
+
+<p align="center">
+  <img src="docs/screenshots/installer-en.png" alt="Icewind Dale II Online installer (English UI)" width="760" />
+</p>
 
 > **Bring your own game.** This unofficial mod contains no game executable, maps or saves. The Windows installer is unsigned. [Verify its SHA-256](SHA256SUMS.txt) or [run from source](BUILD.md).
 

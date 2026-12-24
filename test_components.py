@@ -21,7 +21,9 @@ class Components(unittest.TestCase):
     def scan(self):
         with patch.object(check, "check", return_value=self.exe), patch.object(
             check, "digest", side_effect=lambda p: self.files.get(p.name)
-        ), patch.object(Path, "is_file", return_value=True):
+        ), patch.object(check, "settings", return_value=False), patch.object(
+            Path, "is_file", return_value=True
+        ):
             return check.plan(Path("sample"))
 
     def test_complete(self):

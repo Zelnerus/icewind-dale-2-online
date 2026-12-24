@@ -6,7 +6,7 @@
 
 ![Windows](https://img.shields.io/badge/Windows-x64-245680) ![IWD2](https://img.shields.io/badge/IWD2-2.01.101615-365372) ![HUD](https://img.shields.io/badge/1920×1080-Centered_HUD-177767)
 
-[**Download the Windows installer · v1.3**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.3/download/IWD2-Online-v1.3-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
+[**Download the Windows installer · v1.4**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.4/download/IWD2-Online-v1.4-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
 
 </div>
 
@@ -17,7 +17,7 @@ Host a TCP/IP game over a LAN or a shared Radmin VPN network. The installer crea
 ## Start a party
 
 1. Close the game. Each player downloads the same installer and selects the folder containing `IWD2.exe`. Use a short writable ASCII path such as `C:\Games\IWD2`. Allow space for a second copy and an internet connection for the two mods.
-2. Select **Check setup**. Review the component list, then choose **Install** if anything is missing. After all six checks turn green, click **Open folder** and start `IWD2.exe` from the new `-Online-1.3` folder.
+2. Select **Check setup**. Review the component list, then choose **Install in a copy** if needed. When setup finishes, click **Open folder** and start `IWD2.exe` from the new `-Online-1.4` folder.
 3. Join the same trusted LAN or private VPN. In the game, choose **Game mode → Protocol → TCP/IP**.
 
 | Host | Joining player |
@@ -28,9 +28,9 @@ Use the same game build and mods on every PC. Keep sessions on trusted networks.
 
 ## Already have a partial setup?
 
-Select your active game folder. The installer recognizes the v1.0 networking module and keeps its settings. On a known 1080p build it checks nine HUD files individually. Old panels are centered once, missing panels are regenerated from local resources, and a missing network module can be installed without repatching graphics. A complete v1.2 setup needs no changes or downloads. Unknown DLLs or conflicting HUD files stop the update.
+Select your active game folder. The installer recognizes the v1.0 networking module and keeps its settings. On a known 1080p build it checks nine HUD files individually. Old panels are centered once, missing panels are regenerated from local resources, and a missing network module can be installed without repatching graphics. If the installed files and key video settings match, no files are copied or downloaded. Unknown DLLs or conflicting HUD files stop the update.
 
-The check covers known files. It does not test connectivity, firewall rules or every INI setting.
+The check covers known files and selected video settings. The destination appears only after verification, so a failed copy does not block a retry. It does not test connectivity, firewall rules or every INI setting.
 
 ## Compatibility
 
@@ -45,7 +45,7 @@ The [checker](check.py) lists the exact accepted SHA-256. A match does not guara
 
 ## When something goes wrong
 
-- **Installation failed** — the help window shows a prompt you can paste into ChatGPT or another assistant. Automatic clipboard copying is optional and replaces the previous clipboard contents. Review it first. No prompt is sent automatically. AI suggestions may be wrong.
+- **Installation failed** — read the message below the components. **Ask ChatGPT for help** opens a preview. Only **Copy for ChatGPT** changes the clipboard. Paste the text into a chat yourself if you want help. No report is sent automatically. AI suggestions may be wrong.
 - **No lobby** — try the direct VPN address. Look in `iwd2_online.log` on both PCs for `Patched IWD2.exe call site`, then `HOST started session` or `Client successfully joined`. Redact IPs, player names and session names before sharing excerpts.
 - **Different edition** — [open an issue](https://github.com/Zelnerus/icewind-dale-2-online/issues/new) with the hash, file size, language, distribution and failed step. Do not upload game files, keys or full logs.
 
@@ -53,6 +53,6 @@ The [checker](check.py) lists the exact accepted SHA-256. A match does not guara
 
 The installer downloads verified releases of [Gibberlings Three Widescreen v3.08](https://github.com/Gibberlings3/widescreen/releases/tag/v3.08) and [cnc-ddraw v7.1.0.0](https://github.com/FunkyFr3sh/cnc-ddraw/releases/tag/v7.1.0.0). [The HUD script](hud.py) shifts the original panels and hitboxes together by 448 pixels. [The network module](src/iwd2_dplayx.c) implements the DirectPlay calls used by this build.
 
-Online play was reported working on the original v1.0 setup. The v1.3 installer and generated files were tested locally. A complete multiplayer campaign with the new installer has not been verified.
+Online play was reported working on the original v1.0 setup. The v1.4 installer and generated files were tested locally. A complete multiplayer campaign with the new installer has not been verified.
 
 [Build instructions](BUILD.md) · [Third-party notices](NOTICES.txt)

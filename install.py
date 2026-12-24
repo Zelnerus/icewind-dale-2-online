@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 
 from hud import center
+from settings import settings
 from check import plan, MODDED, HUD, DLL, SHADER, SHADER_HASH, digest
 
 HERE = Path(__file__).resolve().parent
@@ -71,21 +72,16 @@ def configure(game, tmp):
         (game / "ddraw.ini").write_bytes(ini)
 
 
-def paths(game, graphics):
+def paths(game, target):
     import ctypes
 
     write = ctypes.windll.kernel32.WritePrivateProfileStringA
     path = str(game / "icewind2.ini").encode("mbcs", "strict")
     for section, key, value in [
-        ("Alias", "HD0:", str(game) + "\\"),
-        ("Alias", "CD1:", str(game / "Data") + "\\"),
-        ("Alias", "CD2:", str(game / "CD2") + "\\"),
-        ("Program Options", "Full Screen", "1"),
-        ("Program Options", "3D Acceleration", "0"),
-        ("Program Options", "BitsPerPixel", "16"),
+        ("Alias", "HD0:", str(target) + "\\"),
+        ("Alias", "CD1:", str(target / "Data") + "\\"),
+        ("Alias", "CD2:", str(target / "CD2") + "\\"),
     ]:
-        if not graphics and section != "Alias":
-            continue
         if not write(section.encode(), key.encode(), value.encode("mbcs"), path):
             raise OSError("Cannot update the copied icewind2.ini")
 
@@ -132,6 +128,26 @@ INCLUDE ~widescreen/lib/patch_mos.tpa~
             shutil.copyfile(tmp / "Override" / name, dest)
 
 
+def destination(source):
+    return source.with_name(source.name + "-Online-1.4")
+
+
+def preflight(source, target):
+    if os.path.lexists(target):
+        raise SystemExit("Destination already exists")
+    if not str(target).isascii() or len(str(target)) > 150:
+        raise SystemExit("Use a short ASCII game path")
+    size = 0
+    for p in source.rglob("*"):
+        info = p.lstat()
+        if getattr(info, "st_file_attributes", 0) & 1024 or p.is_symlink():
+            raise SystemExit("Linked folders or files")
+        size += info.st_size
+    if shutil.disk_usage(source.parent).free < size + 200_000_000:
+        raise SystemExit("Insufficient disk space")
+    return size
+
+
 def install(source, progress=lambda step: None, expected=None):
     progress(0)
     source = source.resolve(strict=True)
@@ -141,15 +157,10 @@ def install(source, progress=lambda step: None, expected=None):
     if not jobs:
         progress(6)
         return source
-    verify(HERE / "bin/dplayx.dll", DLL)
-    game = source.with_name(source.name + "-Online-1.3")
-    if game.exists() or game in HERE.parents or game == HERE:
-        raise SystemExit(f"Destination already exists: {game}")
-    if not str(game).isascii() or len(str(game)) > 150:
-        raise SystemExit("Use a short ASCII game path, e.g. C:\\Games\\IWD2")
-    size = sum(p.stat().st_size for p in source.rglob("*") if p.is_file())
-    if shutil.disk_usage(source.parent).free < size + 200_000_000:
-        raise SystemExit("Insufficient disk space")
+    if "online" in jobs:
+        verify(HERE / "bin/dplayx.dll", DLL)
+    target = destination(source)
+    preflight(source, target)
     progress(1)
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
@@ -166,45 +177,47 @@ def install(source, progress=lambda step: None, expected=None):
                 "0b13ab89a64c9918189b1dadd449ef6ed3cb3b7b19cabd96d8adbd95505bb908",
             )
         progress(2)
-        print("Copying game", flush=True)
-        shutil.copytree(
-            source,
-            game,
-            ignore=shutil.ignore_patterns(
-                "*.log", "*.zip", "cache", "temp", "tempsave"
-            ),
-        )
-        progress(3)
-        if "graphics" in jobs:
-            configure(game, tmp)
-        paths(game, bool(jobs & {"wide", "graphics"}))
-        if "wide" in jobs:
-            ini = game / "ddraw.ini"
-            ini.write_bytes(
-                ini.read_bytes().replace(
-                    b"inject_resolution=1070x602", b"inject_resolution=1920x1080"
-                )
+        with tempfile.TemporaryDirectory(prefix="iwd-", dir=source.parent) as stage:
+            game = Path(stage) / "game"
+            shutil.copytree(
+                source,
+                game,
+                ignore=shutil.ignore_patterns(
+                    "*.log", "*.zip", "cache", "temp", "tempsave"
+                ),
             )
-            shutil.copytree(tmp / "widescreen", game / "widescreen")
-            shutil.copyfile(tmp / "setup-widescreen.exe", game / "setup-widescreen.exe")
-            weidu(game)
-        verify(game / "IWD2.exe", MODDED)
-        progress(4)
-        if "rebuild" in jobs:
-            regenerate(game, tmp)
-        if "hud" in jobs:
-            center(game / "Override")
-        progress(5)
-        if "online" in jobs:
-            shutil.copyfile(HERE / "bin/dplayx.dll", game / "dplayx.dll")
-        if plan(game):
-            raise RuntimeError("Incomplete installation")
-        (game / "IWD2-Online-Version.txt").write_text(
-            "IWD2 Online v1.3\n", encoding="ascii"
-        )
-    verify(game / "dplayx.dll", DLL)
+            progress(3)
+            if "graphics" in jobs:
+                configure(game, tmp)
+            settings(game, apply=True)
+            paths(game, game)
+            if "wide" in jobs:
+                shutil.copytree(tmp / "widescreen", game / "widescreen")
+                shutil.copyfile(
+                    tmp / "setup-widescreen.exe", game / "setup-widescreen.exe"
+                )
+                weidu(game)
+            verify(game / "IWD2.exe", MODDED)
+            progress(4)
+            if "rebuild" in jobs:
+                regenerate(game, tmp)
+            if "hud" in jobs:
+                center(game / "Override")
+            progress(5)
+            if "online" in jobs:
+                shutil.copyfile(HERE / "bin/dplayx.dll", game / "dplayx.dll")
+            if plan(game):
+                raise RuntimeError("Incomplete installation")
+            (game / "IWD2-Online-Version.txt").write_text(
+                "IWD2 Online v1.4\n", encoding="ascii"
+            )
+            verify(game / "dplayx.dll", DLL)
+            paths(game, target)
+            if os.path.lexists(target):
+                raise SystemExit("Destination already exists")
+            game.rename(target)
     progress(6)
-    return game
+    return target
 
 
 if __name__ == "__main__":

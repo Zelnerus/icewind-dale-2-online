@@ -24,3 +24,7 @@ Run `test_net_e2e.exe host` then `test_net_e2e.exe client` from two consoles in 
 - `setup_gui.py` keeps installation work off the UI thread. Error prompts contain selected diagnostics and no raw logs.
 
 Never commit the game directory, a patched game executable, saves or logs. Review all release artifacts before tagging.
+
+## Regression checks
+
+Run `python -m unittest test_install test_components` for file and component checks. On Windows, run `python smoke_gui.py` in a separate process to test the bilingual UI with a simulated installer and clipboard.

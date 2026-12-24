@@ -1,4 +1,5 @@
 import sys
+from settings import settings
 import hashlib
 from pathlib import Path
 
@@ -10,7 +11,7 @@ def check(source):
     exe = source / "IWD2.exe"
     if not exe.is_file():
         raise SystemExit("IWD2.exe missing. Select the game folder.")
-    sha = hashlib.sha256(exe.read_bytes()).hexdigest()
+    sha = digest(exe)
     print("IWD2.exe SHA-256:", sha)
     print("Bytes:", exe.stat().st_size)
     missing = []
@@ -72,7 +73,13 @@ SHADER_HASH = "31ce41ff6aea6269a36d0b805f651a95646dceb2462b5212e366d39b2d9a8a3d"
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    if not path.is_file():
+        return None
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def plan(source):
@@ -92,6 +99,8 @@ def plan(source):
         or digest(source / SHADER) != SHADER_HASH
     ):
         jobs.add("graphics")
+    if settings(source):
+        jobs.add("settings")
     if not wide:
         jobs.update(("wide", "hud"))
     for name, (old, new) in HUD.items():

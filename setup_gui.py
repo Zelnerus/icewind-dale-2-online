@@ -1,594 +1,590 @@
-"""Windowed installer. The worker never touches Tk widgets."""
+"""IWD2 Online installer. Only the Tk thread updates controls and the clipboard."""
 
 import ctypes
 import os
-import queue
 import platform
+import queue
 import re
 import threading
 import tkinter as tk
-import customtkinter as ct
-
-ct.set_appearance_mode("dark")
-from tkinter import filedialog
-from pathlib import Path
 from contextlib import redirect_stdout
 from io import StringIO
-from install import install
+from pathlib import Path
+from tkinter import filedialog
+
+import customtkinter as ct
+
 from check import plan
+from install import install, destination, preflight
 
-BG, PANEL, TEXT, DIM, ICE, GREEN, RED = (
-    "#0c1826",
-    "#16293b",
-    "#edf6ff",
-    "#a9bed1",
-    "#83d8fa",
-    "#7fe1b8",
-    "#ff9f91",
+ct.set_appearance_mode("light")
+BG, WHITE, INK, MUTED, LINE, RED, ACCENT = (
+    "#f0eeec",
+    "#ffffff",
+    "#121212",
+    "#605e5c",
+    "#e7e5e3",
+    "#b4311c",
+    "#d43e24",
 )
-RU = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 1023 == 25
+STEPS = [
+    ("Проверяем файлы игры", "Checking game files"),
+    ("Загружаем и проверяем моды", "Downloading and verifying mods"),
+    ("Копируем игру", "Copying the game"),
+    ("Настраиваем графику", "Configuring graphics"),
+    ("Проверяем интерфейс", "Checking the HUD"),
+    ("Проверяем сетевой модуль", "Checking multiplayer"),
+    ("Готово", "Ready"),
+]
+ERRORS = [
+    (
+        "IWD2.exe missing",
+        "В папке нет IWD2.exe. Выберите папку, где лежит файл игры.",
+        "No IWD2.exe here. Select the folder containing the game executable.",
+    ),
+    (
+        "Unsupported build",
+        "Версия игры не подходит или не хватает данных. Нужна сборка 2.01.101615 с папками Data и CD2\\Data.",
+        "Unknown build or missing data. Use the supported 2.01.101615 build with Data and CD2\\Data.",
+    ),
+    (
+        "Existing widescreen",
+        "Найден другой Widescreen. Выберите исходную копию игры.",
+        "Existing Widescreen folder. Select an unmodified copy.",
+    ),
+    (
+        "Unknown dplayx",
+        "Неизвестный dplayx.dll. Проверьте, какой сетевой мод уже установлен.",
+        "Unrecognized dplayx.dll. Check which multiplayer mod is installed.",
+    ),
+    (
+        "Unknown ddraw",
+        "Неизвестный ddraw.dll. Проверьте, какой графический мод уже установлен.",
+        "Unrecognized ddraw.dll. Check the installed graphics mod.",
+    ),
+    (
+        "Unknown HUD",
+        "Найден другой интерфейс. Выберите копию без стороннего оформления.",
+        "Unknown HUD files. Select a copy without third-party interface mods.",
+    ),
+    (
+        "Destination",
+        "Копия -Online-1.4 уже есть. Выберите её через «Обзор» и повторите проверку.",
+        "An -Online-1.4 copy exists. Browse to it and check again.",
+    ),
+    (
+        "Use a short",
+        "Нужен короткий путь латиницей, например C:\\Games\\IWD2.",
+        "Choose a short ASCII path such as C:\\Games\\IWD2.",
+    ),
+    (
+        "Insufficient",
+        "Недостаточно места для копии игры. Освободите место на этом диске.",
+        "Not enough free space for the copy. Free up space on the game drive.",
+    ),
+    (
+        "Linked folders",
+        "В папке есть ссылки на другие файлы. Выберите обычную локальную копию.",
+        "Linked files or folders detected. Select a local copy without links.",
+    ),
+    (
+        "Duplicate INI",
+        "В настройках есть повторяющиеся разделы или параметры. Проверьте файлы INI.",
+        "Duplicate settings detected. Check the INI files for repeated sections or keys.",
+    ),
+    (
+        "Unsupported INI",
+        "Не удалось прочитать кодировку INI. Проверьте файлы настроек.",
+        "Unsupported INI encoding. Check the settings files.",
+    ),
+    (
+        "Game changed",
+        "Файлы изменились после проверки. Проверьте папку ещё раз.",
+        "Game files changed. Check the folder again.",
+    ),
+    (
+        "Unsupported version",
+        "Контрольная сумма файла не совпала. Проверьте версию и источник файлов.",
+        "Checksum mismatch. Check the file version and source.",
+    ),
+]
 
 
-def tr(ru, en):
-    return ru if RU else en
+def describe(exc, step):
+    if isinstance(exc, SystemExit):
+        for prefix, ru, en in ERRORS:
+            if str(exc).startswith(prefix):
+                return ru, en
+    if isinstance(exc, PermissionError):
+        return (
+            "Нет доступа к файлу. Закройте игру и выберите папку с правом записи.",
+            "Access denied. Close the game and use a writable folder.",
+        )
+    if isinstance(exc, FileNotFoundError) and step == 0:
+        return (
+            "Папка не найдена. Выберите её через «Обзор».",
+            "Folder not found. Use Browse to select it.",
+        )
+    if step == 1:
+        return (
+            "Не удалось загрузить моды. Проверьте подключение к GitHub.",
+            "Download failed. Check your connection to GitHub.",
+        )
+    if step == 2:
+        return (
+            "Копирование прервано. Проверьте свободное место и права на папку.",
+            "Copy failed. Check free space and folder permissions.",
+        )
+    if step in (3, 4):
+        return (
+            "Не удалось применить мод. Проверьте версию игры и другие установленные моды.",
+            "Mod installation failed. Check the game version and other installed mods.",
+        )
+    return (
+        "Проверка не завершена. Закройте игру и проверьте доступ к файлам.",
+        "Check failed. Close the game and check file access.",
+    )
 
 
-def label(parent, text, size=11, color=TEXT, bold=False, **kw):
-    return tk.Label(
+def prompt(exc, step, log, lang):
+    # Only allow known diagnostic fields. Never include raw exception text or paths.
+    fields = [
+        line
+        for line in log.splitlines()
+        if re.fullmatch(
+            r"IWD2\.exe SHA-256: [a-f0-9]{64}|Bytes: [0-9]+|(?:icewind2\.ini|CHITIN\.KEY|dialog\.tlk|Data|CD2/Data) (?:OK|MISSING)",
+            line,
+        )
+    ]
+    code = (
+        getattr(exc, "winerror", None)
+        or getattr(exc, "returncode", None)
+        or getattr(exc, "errno", None)
+    )
+    intro = (
+        "Помоги разобраться с установкой Icewind Dale II Online. Объясни причину и предложи безопасные шаги. Не советуй отключать защиту, обходить проверку файлов или заменять EXE. Сохрани игру и сохранения.",
+        "Help diagnose this Icewind Dale II Online installation. Suggest safe steps that preserve the game and saves. Do not disable security, bypass verification or replace the game executable.",
+    )[lang]
+    return "\n".join(
+        [
+            intro,
+            "https://github.com/Zelnerus/icewind-dale-2-online",
+            "v1.4  /  Windows " + platform.version(),
+            STEPS[step][lang],
+            describe(exc, step)[lang],
+            type(exc).__name__ + (f" ({code})" if isinstance(code, int) else ""),
+            *fields,
+        ]
+    )
+
+
+def card(parent, color=WHITE, radius=21):
+    return ct.CTkFrame(parent, fg_color=color, corner_radius=radius, border_width=0)
+
+
+def txt(parent, text, size=14, color=INK, bold=False, **kw):
+    return ct.CTkLabel(
         parent,
         text=text,
+        text_color=color,
         font=("Segoe UI", size, "bold" if bold else "normal"),
-        fg=color,
-        bg=parent["bg"],
         anchor="w",
+        justify="left",
+        height=size + 6,
         **kw,
     )
 
 
-def button(parent, text, cmd, primary=False):
-    compact = text in ("EN", "RU")
+def btn(parent, text, cmd, width=126, color=INK, height=42):
     return ct.CTkButton(
         parent,
         text=text,
         command=cmd,
-        width=54 if compact else 132,
-        height=32 if compact else 42,
-        corner_radius=18 if compact else 15,
+        width=width,
+        height=height,
+        corner_radius=height // 2,
         font=("Segoe UI", 14, "bold"),
-        text_color=BG if primary else TEXT,
-        fg_color=ICE if primary else "#223c53",
-        hover_color="#adf0ff" if primary else "#305673",
-        text_color_disabled="#748ea4",
-        border_spacing=9,
+        text_color=WHITE,
+        text_color_disabled="#dfdcd9",
+        fg_color=color,
+        hover_color="#b33620" if color == ACCENT else "#373737",
     )
-
-
-class StepIcon(tk.Canvas):
-    def __init__(self, parent, number):
-        super().__init__(parent, width=28, height=28, bg=PANEL, highlightthickness=0)
-        self.number = number
-        self.paint("○", DIM)
-
-    def paint(self, mark, color):
-        self.delete("all")
-        if mark == "○":
-            self.create_oval(2, 2, 26, 26, fill="#213d54", outline="#365169")
-            self.create_text(
-                14,
-                14,
-                text=str(self.number),
-                fill="#bad0e0",
-                font=("Segoe UI", -12, "bold"),
-            )
-        elif mark == "●":
-            self.create_oval(2, 2, 26, 26, fill="#164765", outline=ICE, width=2)
-            self.create_oval(10, 10, 18, 18, fill=ICE, outline="")
-        else:
-            self.create_oval(2, 2, 26, 26, fill=color, outline="")
-            if mark == "✓":
-                self.create_line(
-                    8,
-                    14,
-                    12,
-                    18,
-                    20,
-                    10,
-                    width=3,
-                    capstyle="round",
-                    joinstyle="round",
-                    fill=BG,
-                )
-            else:
-                for a, b in [(10, 18), (18, 10)]:
-                    self.create_line(10, a, 18, b, width=3, capstyle="round", fill=BG)
 
 
 class Window:
     def __init__(self, root):
         self.root = root
-        self.busy = False
-        self.game = None
+        self.lang = (
+            0 if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 1023 == 25 else 1
+        )
         self.events = queue.Queue()
-        self.report = ""
-        self.auto = tk.BooleanVar(value=True)
         self.path = tk.StringVar()
-        root.title("Icewind Dale II  ·  Online Setup")
+        self.state = "idle"
+        self.jobs = None
+        self.game = None
+        self.failure = None
+        self.step = 0
+        self.report = ""
+        self.path.trace_add("write", self.reset)
+        root.title("Icewind Dale II Online   /   1.4")
         root.configure(bg=BG)
         root.resizable(False, False)
-        root.protocol("WM_DELETE_WINDOW", lambda: None if self.busy else root.destroy())
+        root.protocol("WM_DELETE_WINDOW", self.close)
         self.draw()
-        root.after(100, self.poll)
+        self.timer = root.after(65, self.poll)
+
+    def tr(self, ru, en):
+        return (ru, en)[self.lang]
+
+    def close(self):
+        if self.state == "busy":
+            self.note.configure(
+                text=self.tr(
+                    "Дождитесь окончания операции.",
+                    "Wait for the current operation to finish.",
+                )
+            )
+            return
+        self.root.after_cancel(self.timer)
+        self.root.destroy()
 
     def draw(self):
-        for widget in self.root.winfo_children():
-            widget.destroy()
-        frame = tk.Frame(self.root, bg=BG, padx=26, pady=16)
-        frame.pack()
-        head = tk.Frame(frame, bg=BG)
-        head.pack(fill="x")
-        label(head, "❄   ONLINE     /     v1.3", 10, ICE, True).pack(side="left")
-        self.lang = button(head, tr("EN", "RU"), self.toggle)
-        self.lang.pack(side="right")
-        label(frame, "Icewind Dale II", 25, TEXT, True).pack(fill="x")
-        label(
-            frame,
-            tr(
-                "Сетевая игра   •   1920 × 1080   •   Интерфейс по центру",
-                "Online co-op   •   1920 × 1080   •   Centered HUD",
+        t = self.tr
+        self.main = card(self.root, BG, 0)
+        self.main.pack(padx=16, pady=16)
+        hero = card(self.main, INK)
+        hero.pack(fill="x")
+        top = card(hero, INK, 0)
+        top.pack(fill="x", padx=22, pady=(15, 1))
+        badge = card(top, "#e3482c", 14)
+        badge.pack(side="left", padx=(0, 9))
+        emblem = txt(badge, "II", 15, WHITE, True, width=28)
+        emblem.configure(anchor="center")
+        emblem.pack(pady=3)
+        txt(top, "ONLINE   /   1.4", 13, WHITE, True).pack(side="left")
+        self.langbtn = btn(top, t("EN", "RU"), self.toggle, 51, "#292929", 30)
+        self.langbtn.pack(side="right")
+        txt(hero, "Icewind Dale II", 34, WHITE, True).pack(anchor="w", padx=22)
+        txt(
+            hero,
+            t(
+                "Сетевая игра   /   Full HD   /   Интерфейс по центру",
+                "Multiplayer   /   Full HD   /   Centered HUD",
             ),
-            11,
-            DIM,
-        ).pack(fill="x", pady=(0, 12))
-        label(
-            frame,
-            tr("Папка игры с IWD2.exe", "Game folder containing IWD2.exe"),
-            10,
-            TEXT,
-            True,
-        ).pack(fill="x")
-        bar = tk.Frame(frame, bg=BG)
-        bar.pack(fill="x", pady=(6, 12))
+            14,
+            "#d1cfcd",
+        ).pack(anchor="w", padx=23, pady=(2, 18))
+        folder = card(self.main)
+        folder.pack(fill="x", pady=(12, 0))
+        txt(folder, t("Папка игры", "Game folder"), 17, INK, True).pack(
+            anchor="w", padx=21, pady=(14, 8)
+        )
+        bar = card(folder, WHITE, 0)
+        bar.pack(fill="x", padx=18, pady=(0, 16))
         self.entry = ct.CTkEntry(
             bar,
-            textvariable=self.path,
-            width=395,
+            width=416,
             height=42,
-            corner_radius=14,
-            fg_color=PANEL,
-            text_color=TEXT,
-            border_color="#29465e",
+            corner_radius=13,
+            fg_color="#f5f4f3",
             border_width=1,
+            border_color=LINE,
+            text_color=INK,
             font=("Segoe UI", 14),
+            textvariable=self.path,
         )
-        self.entry.pack(side="left", expand=True, fill="both")
-        self.browse = button(bar, tr("Обзор…", "Browse…"), self.choose)
-        self.browse.pack(side="right", padx=(8, 0))
-        shell = ct.CTkFrame(frame, fg_color=PANEL, corner_radius=20)
-        shell.pack(fill="x")
-        box = tk.Frame(shell, bg=PANEL)
-        box.pack_configure(padx=18, pady=12)
-        top = tk.Frame(box, bg=PANEL)
-        top.pack(fill="x", pady=(0, 5))
-        label(top, tr("ЭТАПЫ УСТАНОВКИ", "INSTALLATION STEPS"), 9, ICE, True).pack(
-            side="left"
+        self.entry.pack(side="left", fill="x", expand=True)
+        self.entry.bind(
+            "<Return>", lambda _: self.action() if self.state != "ready" else None
         )
-        self.counter = label(top, "0 / 6", 9, DIM, True)
-        self.counter.pack(side="right")
-        self.meter = ct.CTkProgressBar(
-            box, height=5, corner_radius=3, fg_color="#2b465e", progress_color=GREEN
-        )
-        self.meter.set(0)
-        self.meter.pack(fill="x", pady=(0, 8))
-        box.pack(fill="x")
-        self.rows = []
-        for title in tr(
-            [
-                "Проверка версии и компонентов",
-                "Подготовка нужных файлов",
-                "Отдельная копия игры",
-                "Широкий экран и графика",
-                "Центровка нижних панелей",
-                "Проверка сетевого модуля",
-            ],
-            [
-                "Game version and components",
-                "Prepare required files",
-                "Create a separate game copy",
-                "Configure widescreen and graphics",
-                "Center the bottom panels",
-                "Verify multiplayer module",
-            ],
+        self.browse = btn(bar, t("Обзор…", "Browse…"), self.choose, 112)
+        self.browse.pack(side="right", padx=(10, 0))
+        box = card(self.main)
+        box.pack(fill="x", pady=(12, 0))
+        h = card(box, WHITE, 0)
+        h.pack(fill="x", padx=21, pady=(14, 7))
+        txt(h, t("Компоненты", "Components"), 17, INK, True).pack(side="left")
+        self.total = txt(h, "", 13, MUTED)
+        self.total.pack(side="right")
+        self.rows = {}
+        for i, (k, name) in enumerate(
+            zip(
+                ("online", "graphics", "wide", "hud"),
+                (
+                    t("Сетевая игра", "Multiplayer"),
+                    t("Графика · cnc-ddraw", "Graphics · cnc-ddraw"),
+                    "Full HD · 1920 × 1080",
+                    t("Нижняя панель по центру", "Centered HUD"),
+                ),
+            )
         ):
-            line = tk.Frame(box, bg=PANEL)
-            line.pack(fill="x", pady=2)
-            icon = StepIcon(line, len(self.rows) + 1)
-            icon.pack(side="left", padx=(0, 12))
-            title = label(line, title, 11, DIM)
-            title.pack(side="left")
-            self.rows.append((icon, title))
-        self.opt = ct.CTkCheckBox(
-            frame,
-            text=tr(
-                "При ошибке скопировать запрос для ИИ в буфер обмена",
-                "Copy an AI support prompt to the clipboard on error",
-            ),
-            variable=self.auto,
-            font=("Segoe UI", 13),
-            text_color=TEXT,
-            fg_color=ICE,
-            hover_color="#55b5de",
-            checkmark_color=BG,
-            checkbox_width=21,
-            checkbox_height=21,
-            corner_radius=7,
-            border_width=2,
+            row = card(box, WHITE, 0)
+            row.pack(fill="x", padx=20, pady=(0, 12 if i == 3 else 0))
+            icon = txt(row, "○", 17, MUTED, True, width=25)
+            icon.pack(side="left", pady=6)
+            txt(row, name, 14, INK, True).pack(side="left", padx=5)
+            status = txt(row, "", 14, MUTED)
+            status.pack(side="right")
+            self.rows[k] = icon, status
+            if i < 3:
+                ct.CTkFrame(box, height=1, fg_color=LINE, corner_radius=0).pack(
+                    fill="x", padx=20
+                )
+        self.meter = ct.CTkProgressBar(
+            self.main,
+            height=5,
+            fg_color="#dad7d3",
+            progress_color=ACCENT,
+            corner_radius=3,
         )
-        self.opt.pack(anchor="w", pady=(9, 0))
-        self.status = label(
-            frame,
-            tr(
-                "Сначала проверим установленные компоненты.\nИзменения применяются только к отдельной копии.",
-                "Check existing components first.\nChanges are applied only to a separate copy.",
-            ),
-            10,
-            DIM,
-            justify="left",
-            height=2,
-            wraplength=550,
+        self.meter.pack(fill="x", padx=5, pady=(14, 7))
+        self.note = txt(self.main, "", 14, MUTED, wraplength=552)
+        self.note.configure(height=46)
+        self.note.pack(anchor="w", padx=6)
+        foot = card(self.main, BG, 0)
+        foot.pack(fill="x", pady=(9, 0))
+        self.helpbtn = btn(
+            foot, t("Как спросить ChatGPT", "Ask ChatGPT for help"), self.help, 202
         )
-        self.status.pack(fill="x", pady=6)
-        foot = tk.Frame(frame, bg=BG)
-        foot.pack(fill="x")
-        self.copy = button(
-            foot, tr("Скопировать отчёт", "Copy report"), self.copy_report
-        )
-        self.copy.pack(side="left")
-        self.copy.configure(state="disabled")
-        self.start = button(foot, tr("Проверить", "Check setup"), self.begin, True)
+        self.start = btn(foot, "", self.action, 213, ACCENT, 46)
         self.start.pack(side="right")
-        self.controls = [self.start, self.entry, self.browse, self.lang, self.opt]
+        self.render()
+        self.entry.xview_moveto(1)
 
     def toggle(self):
-        global RU
-        RU = not RU
+        self.lang = 1 - self.lang
+        # CTkEntry 5.2.2 leaves a Tcl trace bound to the old entry.
+        for modes, callback in self.path.trace_info():
+            self.path.trace_remove(modes, callback)
+        self.main.destroy()
+        self.path.trace_add("write", self.reset)
         self.draw()
 
+    def reset(self, *args):
+        if self.state == "busy":
+            return
+        self.state = "idle"
+        self.failure = self.jobs = self.game = None
+        self.step = 0
+        self.render()
+
     def choose(self):
-        path = filedialog.askdirectory(parent=self.root, mustexist=True)
-        if path:
-            self.path.set(path)
+        folder = filedialog.askdirectory(parent=self.root, mustexist=True)
+        if folder:
+            self.path.set(folder)
+            self.entry.xview_moveto(1)
 
-    def help_window(self):
-        pop = tk.Toplevel(self.root)
-        pop.title(tr("Помощь при установке", "Setup help"))
-        pop.configure(bg=BG, padx=22, pady=20)
-        pop.transient(self.root)
-        pop.resizable(False, False)
-        pop.grab_set()
-        pop.bind("<Escape>", lambda event: pop.destroy())
-        label(
-            pop,
-            tr("Как попросить помощи у ИИ", "How to ask AI for help"),
-            18,
-            ICE,
-            True,
-        ).pack(fill="x")
-        label(
-            pop, self.status.cget("text"), 10, RED, wraplength=485, justify="left"
-        ).pack(fill="x", pady=(8, 10))
-        label(
-            pop,
-            tr(
-                "1. Скопируйте запрос ниже.\n2. Откройте ChatGPT или другую нейросеть.\n3. Вставьте запрос (Ctrl + V) и отправьте его в чат.",
-                "1. Copy the prompt below.\n2. Open ChatGPT or another AI assistant.\n3. Paste it with Ctrl + V and send it in the chat.",
-            ),
-            11,
-            TEXT,
-            justify="left",
-        ).pack(fill="x")
-        label(
-            pop,
-            tr(
-                "ИИ попробует найти причину и подсказать, как исправить ошибку. Результат не гарантирован. Установщик сам ничего в чат не отправляет.",
-                "AI can try to diagnose the problem and suggest a fix. Success is not guaranteed. The installer sends nothing to a chat.",
-            ),
-            10,
-            DIM,
-            wraplength=485,
-            justify="left",
-        ).pack(fill="x", pady=12)
-        area = tk.Text(
-            pop,
-            width=58,
-            height=8,
-            font=("Segoe UI", 10),
-            bg=PANEL,
-            fg=TEXT,
-            relief="flat",
-            wrap="word",
-            padx=10,
-            pady=8,
-        )
-        area.insert("1.0", self.report)
-        area.configure(state="disabled")
-        area.pack(fill="x")
-        row = tk.Frame(pop, bg=BG)
-        row.pack(fill="x", pady=(14, 0))
-        action = button(
-            row, tr("Копировать запрос", "Copy prompt"), lambda: copy_again(), True
-        )
-        action.pack(side="left")
-
-        def copy_again():
-            if self.copy_report():
-                action.configure(text=tr("Скопировано ✓", "Copied ✓"))
+    def render(self):
+        t = self.tr
+        busy = self.state == "busy"
+        for widget in (self.entry, self.browse, self.langbtn, self.start):
+            widget.configure(state="disabled" if busy else "normal")
+        self.helpbtn.pack_forget()
+        known = self.jobs is not None
+        changes = 0
+        for key, (icon, status) in self.rows.items():
+            needed = known and (
+                key in self.jobs or (key == "graphics" and "settings" in self.jobs)
+            )
+            changes += int(needed)
+            if not known:
+                mark, word, color = "○", t("Не проверено", "Not checked"), MUTED
+            elif needed:
+                repair = (key == "hud" and "wide" not in self.jobs) or (
+                    key == "graphics" and key not in self.jobs
+                )
+                mark, word, color = (
+                    "●",
+                    t("Настроить", "Configure") if repair else t("Добавить", "Install"),
+                    RED,
+                )
             else:
-                action.configure(text=tr("Повторить копирование", "Retry copy"))
+                mark, word, color = "✓", t("Установлено", "Installed"), "#216344"
+            icon.configure(text=mark, text_color=color)
+            status.configure(text=word, text_color=color)
+        self.total.configure(
+            text=(t("Установлено", "Installed") + f"  {4-changes} / 4") if known else ""
+        )
+        self.meter.set(self.step / 6)
+        color = MUTED
+        if busy:
+            note = STEPS[self.step][self.lang] + "…"
+            caption = t("Подождите…", "Working…")
+        elif self.state == "error":
+            caption = t("Проверить снова", "Check again")
+            color = RED
+            note = describe(self.failure, self.step)[self.lang]
+            self.helpbtn.pack(side="left")
+        elif self.state == "ready":
+            caption = t("Установить в копию", "Install in a copy")
+            online = bool(self.jobs & {"wide", "graphics", "rebuild"})
+            note = (
+                t(
+                    "Создадим папку рядом с игрой. Оригинал останется без изменений.",
+                    "A new folder will be created beside the original game.",
+                )
+                + "\n"
+                + (
+                    t("Потребуется интернет.", "Internet required.")
+                    if online
+                    else t("Загрузка не нужна.", "No downloads needed.")
+                )
+            )
+        elif self.state == "done":
+            caption = t("Открыть папку", "Open folder")
+            note = (
+                t(
+                    "Уже установлено. Файлы не изменены.",
+                    "Already installed. No files changed.",
+                )
+                if self.game == self.source
+                else t(
+                    "Готово. Запустите IWD2.exe из новой папки.",
+                    "Ready. Start IWD2.exe from the new folder.",
+                )
+            )
+        else:
+            caption = t("Проверить", "Check setup")
+            note = t(
+                "Выберите папку с IWD2.exe. Проверка не меняет файлы.",
+                "Select the folder containing IWD2.exe. The check is read-only.",
+            )
+        self.note.configure(text=note, text_color=color)
+        self.start.configure(text=caption)
 
-        if self.auto.get():
-            copy_again()
-        button(row, tr("Закрыть", "Close"), pop.destroy).pack(side="right")
-
-    def copy_report(self):
-        try:
-            self.root.clipboard_clear()
-            self.root.clipboard_append(self.report)
-        except tk.TclError:
-            self.copy.configure(text=tr("Повторить копирование", "Retry copy"))
+    def action(self):
+        if self.state == "busy":
             return
-        self.copy.configure(
-            text=(
-                tr("Помощь ИИ", "AI help")
-                if self.result != "OK"
-                else tr("Скопировано", "Copied")
-            )
-        )
-
-        return True
-
-    def preview(self, source, jobs):
-        pop = tk.Toplevel(self.root)
-        pop.title(tr("Проверка компонентов", "Component check"))
-        pop.configure(bg=BG, padx=22, pady=20)
-        pop.resizable(False, False)
-        pop.transient(self.root)
-        pop.grab_set()
-        pop.bind("<Escape>", lambda event: pop.destroy())
-        label(pop, tr("Что изменится", "Planned changes"), 17, ICE, True).pack(
-            fill="x", pady=(0, 12)
-        )
-        for key, title in [
-            ("online", tr("Сетевой модуль", "Multiplayer")),
-            ("graphics", "cnc-ddraw"),
-            ("wide", "Full HD 1920 × 1080"),
-            ("hud", tr("Интерфейс по центру", "Centered HUD")),
-        ]:
-            line = tk.Frame(pop, bg=PANEL, padx=10, pady=7)
-            line.pack(fill="x", pady=2)
-            label(line, title, 11, TEXT).pack(side="left")
-            change = key in jobs
-            action = (
-                tr("Добавить", "Install") if change else tr("✓ Уже есть", "✓ Installed")
-            )
-            if key == "hud" and change and "wide" not in jobs:
-                action = tr("Исправить", "Repair")
-            label(line, action, 10, ICE if change else GREEN, True).pack(
-                side="right", padx=(24, 0)
-            )
-        note = (
-            tr("Потребуется интернет.", "Internet required.")
-            if jobs & {"graphics", "rebuild", "wide"}
-            else tr("Загрузка не нужна.", "No downloads required.")
-        )
-        label(
-            pop,
-            note
-            + "\n"
-            + tr("Новая копия", "New copy")
-            + " → "
-            + source.name
-            + "-Online-1.3",
-            10,
-            DIM,
-            wraplength=430,
-            justify="left",
-        ).pack(fill="x", pady=14)
-        row = tk.Frame(pop, bg=BG)
-        row.pack(fill="x")
-        button(row, tr("Отмена", "Cancel"), pop.destroy).pack(side="left")
-
-        def apply():
-            pop.destroy()
-            self.begin(jobs)
-
-        button(row, tr("Установить", "Install"), apply, True).pack(
-            side="right", padx=(30, 0)
-        )
-
-    def begin(self, expected=None):
         if self.game:
-            os.startfile(self.game)
+            try:
+                os.startfile(self.game)
+            except OSError:
+                self.note.configure(
+                    text=self.tr(
+                        "Не удалось открыть папку. Выберите её заново.",
+                        "Cannot open folder. Select it again.",
+                    )
+                )
             return
-        if not self.path.get().strip():
+        raw = self.path.get().strip().strip('"')
+        if not raw:
             self.choose()
-        if not self.path.get().strip():
             return
-        source = Path(self.path.get().strip().strip('"'))
-        self.busy = True
-        for widget in self.controls + [self.copy]:
-            widget.configure(state="disabled")
-        self.copy.configure(
-            text=tr("Скопировать отчёт", "Copy report"), command=self.copy_report
-        )
-        self.start.configure(
-            text=(
-                tr("Установка…", "Installing…")
-                if expected
-                else tr("Проверка…", "Checking…")
-            )
-        )
+        expected = self.jobs if self.state == "ready" else None
+        self.source = Path(raw).absolute()
+        self.state = "busy"
+        self.step = 0
+        self.render()
         threading.Thread(
-            target=self.worker, args=(source, expected), daemon=True
+            target=self.worker, args=(self.source, expected), daemon=True
         ).start()
 
     def worker(self, source, expected):
-        output = StringIO()
+        out = StringIO()
 
         def step(i):
-            self.step = i
             self.events.put(("step", i))
 
-        step(0)
-        jobs = None
         try:
-            with redirect_stdout(output):
+            with redirect_stdout(out):
                 if expected is None:
                     jobs = plan(source)
                     if jobs:
-                        self.events.put(("preview", (source, jobs)))
-                        return
-                    game = source
-                    step(6)
+                        preflight(source, destination(source))
+                    self.events.put(("ready", jobs) if jobs else ("done", source))
                 else:
-                    game = install(source, step, expected)
-            self.events.put(("done", game))
-        except (Exception, SystemExit) as exc:
-            self.events.put(("error", exc))
-        finally:
-            if expected is not None or not jobs:
-                self.events.put(("report", output.getvalue().split("Copying game")[0]))
+                    self.events.put(("done", install(source, step, expected)))
+        except (SystemExit, Exception) as exc:
+            self.events.put(("error", (exc, out.getvalue())))
 
     def poll(self):
         while not self.events.empty():
             kind, value = self.events.get()
             if kind == "step":
-                self.current = value
-                self.counter.configure(text=f"{value} / 6")
-                self.meter.set(value / 6)
-                for j, (icon, title) in enumerate(self.rows):
-                    color = GREEN if j < value else ICE if j == value else DIM
-                    icon.paint("✓" if j < value else "●" if j == value else "○", color)
-                    title.configure(fg=TEXT if j < value else color)
-                self.status.configure(
-                    text=tr(
-                        "Идёт установка. Дождитесь окончания.",
-                        "Installing. Please keep this window open.",
-                    ),
-                    fg=ICE,
-                )
-            elif kind == "preview":
-                self.busy = False
-                for widget in self.controls:
-                    widget.configure(state="normal")
-                self.start.configure(text=tr("Проверить", "Check setup"))
-                self.rows[0][0].paint("✓", GREEN)
-                self.meter.set(1 / 6)
-                self.counter.configure(text="1 / 6")
-                self.status.configure(
-                    text=tr(
-                        "Проверка завершена. Исходная игра не изменена.",
-                        "Check complete. No changes made.",
-                    ),
-                    fg=GREEN,
-                )
-                self.preview(*value)
-            elif kind == "report":
-                self.report = "IWD2 Online v1.3\n" + value + self.result
-                self.copy.configure(state="normal")
-                if self.result != "OK":
-                    details = [
-                        line
-                        for line in value.splitlines()
-                        if re.fullmatch(
-                            r"IWD2\.exe SHA-256: [a-f0-9]{64}|Bytes: [0-9]+|(?:icewind2\.ini|CHITIN\.KEY|dialog\.tlk|Data|CD2/Data) (?:OK|MISSING)",
-                            line,
-                        )
-                    ]
-                    self.report = (
-                        tr(
-                            "Помоги исправить ошибку установки мода Icewind Dale II Online. Объясни вероятную причину и дай пошаговые безопасные проверки на русском. Сохрани оригинал игры и сохранения. Не предлагай отключать защиту, обходить проверку хеша или скачивать чужой EXE. Если сборка не поддерживается, объясни, что сообщить разработчику.",
-                            "Help troubleshoot this Icewind Dale II Online installation. Explain likely causes and safe steps. Preserve the game and saves. Do not bypass hash checks, disable security or suggest replacement game executables. For an unsupported build, explain what to report.",
-                        )
-                        + "\nhttps://github.com/Zelnerus/icewind-dale-2-online\nIWD2 Online v1.3 | Windows "
-                        + platform.version()
-                        + "\n"
-                        + self.rows[self.current][1].cget("text")
-                        + "\n"
-                        + self.result
-                        + "\n"
-                        + "\n".join(details)
-                    )
-                    self.copy.configure(
-                        text=tr("Помощь ИИ", "AI help"), command=self.help_window
-                    )
-                    self.help_window()
+                self.step = value
+            elif kind == "ready":
+                self.state = "ready"
+                self.jobs = value
+                self.step = 1
+            elif kind == "done":
+                self.state = "done"
+                self.game = value
+                self.jobs = set()
+                self.step = 6
             else:
-                self.busy = False
-                self.start.configure(state="normal")
-                if kind == "done":
-                    self.game = value
-                    self.result = "OK"
-                    already = value == Path(self.path.get().strip().strip(chr(34)))
-                    self.start.configure(text=tr("Открыть папку", "Open folder"))
-                    self.status.configure(
-                        text=(
-                            tr(
-                                "Готово! Запустите IWD2.exe из новой папки.",
-                                "Ready! Launch IWD2.exe from the new folder.",
-                            )
-                            if not already
-                            else tr(
-                                "Все компоненты уже установлены. Изменения не нужны.",
-                                "All components already installed. No changes needed.",
-                            )
-                        ),
-                        fg=GREEN,
-                    )
-                else:
-                    for widget in self.controls:
-                        widget.configure(state="normal")
-                    self.rows[self.current][0].paint("×", RED)
-                    self.start.configure(text=tr("Повторить", "Retry"))
-                    msg = str(value)
-                    hints = {
-                        "Unknown dplayx": "Неизвестный сетевой модуль. Замена отменена.",
-                        "Unknown ddraw": "Другой графический модуль. Замена отменена.",
-                        "Unknown HUD": "Обнаружены другие файлы интерфейса. Замена отменена.",
-                        "Unsupported build": "Неизвестная версия или неполные данные игры.",
-                        "Widescreen EXE": "Full HD уже установлен. Выберите исходную игру.",
-                        "IWD2.exe missing": "Не найден IWD2.exe. Выберите папку игры.",
-                        "Destination": "Копия -Online-1.3 уже есть. Выберите её через «Обзор» и повторите проверку.",
-                        "Use a short": "Нужен короткий путь латиницей, например C:\\Games\\IWD2.",
-                        "Insufficient": "Недостаточно места для копии игры.",
-                        "Existing widescreen": "Найдена папка Widescreen. Выберите исходную игру.",
-                    }
-                    hint = next(
-                        (v for k, v in hints.items() if msg.startswith(k)), None
-                    )
-                    if self.current == 1:
-                        msg = tr(
-                            "Не удалось загрузить или проверить моды. Проверьте доступ к GitHub.",
-                            "Download or verification failed. Check access to GitHub.",
-                        )
-                    elif self.current >= 2:
-                        msg = tr(
-                            "Установка прервана. Копия может быть неполной. Исходная игра сохранена.",
-                            "Installation stopped. The copy may be incomplete. Original game preserved.",
-                        )
-                    elif RU and hint:
-                        msg = hint
-                    self.result = (
-                        f"Step {self.current+1}: {type(value).__name__} "
-                        + str(value).split(":")[0][:70]
-                        if isinstance(value, SystemExit)
-                        else f"Step {self.current+1}: {type(value).__name__} code {getattr(value,'returncode',getattr(value,'winerror','-'))}"
-                    )
-                    self.status.configure(text=msg[:155], fg=RED)
-        self.root.after(100, self.poll)
+                self.state = "error"
+                self.failure, self.report = value
+                self.jobs = None
+            self.render()
+        self.timer = self.root.after(70, self.poll)
+
+    def help(self):
+        t = self.tr
+        pop = tk.Toplevel(self.root)
+        pop.title(t("Помощь с ошибкой", "Error details"))
+        pop.configure(bg=BG)
+        pop.resizable(False, False)
+        pop.transient(self.root)
+        pop.grab_set()
+        pop.bind("<Escape>", lambda _: pop.destroy())
+        panel = card(pop)
+        panel.pack(padx=16, pady=16)
+        txt(panel, t("Как получить помощь", "How to get help"), 22, INK, True).pack(
+            anchor="w", padx=20, pady=(18, 8)
+        )
+        txt(
+            panel,
+            t(
+                "Скопируйте текст и вставьте его в ChatGPT или другую нейросеть. Она попробует подсказать решение. Установщик ничего не отправляет.",
+                "Copy the text and paste it into ChatGPT or another AI assistant. It can suggest a fix. The installer sends nothing.",
+            ),
+            14,
+            MUTED,
+            wraplength=462,
+        ).pack(anchor="w", padx=20, pady=(0, 14))
+        area = ct.CTkTextbox(
+            panel,
+            width=476,
+            height=206,
+            fg_color=BG,
+            text_color=INK,
+            corner_radius=14,
+            font=("Segoe UI", 14),
+            wrap="word",
+        )
+        area.pack(padx=18)
+        report = prompt(self.failure, self.step, self.report, self.lang)
+        area.insert("1.0", report)
+        area.configure(state="disabled")
+        row = card(panel, WHITE, 0)
+        row.pack(fill="x", padx=18, pady=18)
+        btn(row, t("Закрыть", "Close"), pop.destroy, 100).pack(side="left")
+
+        def copy():
+            try:
+                pop.clipboard_clear()
+                pop.clipboard_append(report)
+                action.configure(text=t("Скопировано ✓", "Copied ✓"))
+            except tk.TclError:
+                action.configure(text=t("Повторить копирование", "Retry copy"))
+
+        action = btn(
+            row, t("Скопировать для ChatGPT", "Copy for ChatGPT"), copy, 248, ACCENT
+        )
+        action.pack(side="right")
+        return pop
 
 
 if __name__ == "__main__":
     ctypes.windll.user32.SetProcessDPIAware()
     root = tk.Tk()
-    Window(root)
+    window = Window(root)
+    root.update_idletasks()
+    scale = min(
+        1,
+        (root.winfo_screenheight() - 96) / root.winfo_reqheight(),
+        (root.winfo_screenwidth() - 72) / root.winfo_reqwidth(),
+    )
+    if scale < 1:
+        ct.set_widget_scaling(scale)
     root.mainloop()

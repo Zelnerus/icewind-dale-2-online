@@ -6,13 +6,13 @@
 <br>
 **Игра по сети и кооператив (DirectPlay / Radmin VPN) + широкоформатный мод Full HD 1920×1080 для Windows 10/11**
 
-![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-245680) ![Classic](https://img.shields.io/badge/2.01.101615-Verified-2ea44f) ![ReBuild](https://img.shields.io/badge/ReBuild_(19.07.26)-Verified-2ea44f) ![Other](https://img.shields.io/badge/Other_builds-At_your_own_risk-b86b27) ![HUD](https://img.shields.io/badge/1920×1080-Centered_HUD-177767)
+![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-245680) ![Classic](https://img.shields.io/badge/2.01.101615-Verified-2ea44f) ![ReBuild](https://img.shields.io/badge/ReBuild_19.07.26-Verified-2ea44f) ![Other](https://img.shields.io/badge/Other_builds-At_your_own_risk-b86b27) ![HUD](https://img.shields.io/badge/1920×1080-Centered_HUD-177767)
 
 <br>
 
-[![Download Installer v1.7](https://img.shields.io/badge/⬇_Download_Installer-v1.7_(Windows_x64)-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.7/download/IWD2-Online-v1.7-Setup.exe)
+[![Download Installer v1.7](https://img.shields.io/badge/⬇_Download_Installer-v1.7_Windows_x64-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.7/download/IWD2-Online-v1.7-Setup.exe)
 &nbsp;
-[![VirusTotal](https://img.shields.io/badge/VirusTotal-Scan_v1.7-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal-Scan_v1.7-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8/detection)
 
 [![Инструкция целиком · Русский](https://img.shields.io/badge/🇷🇺_Инструкция_целиком-Русский-2ea44f?style=for-the-badge)](README.ru.md)
 &nbsp;

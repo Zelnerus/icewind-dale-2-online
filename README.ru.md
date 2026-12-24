@@ -2,9 +2,9 @@
 
 # ❄ Icewind Dale II Online · v1.7
 
-[![Скачать установщик v1.7](https://img.shields.io/badge/⬇_Скачать_установщик-v1.7_(Windows_x64)-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.7/download/IWD2-Online-v1.7-Setup.exe)
+[![Скачать установщик v1.7](https://img.shields.io/badge/⬇_Скачать_установщик-v1.7_Windows_x64-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.7/download/IWD2-Online-v1.7-Setup.exe)
 &nbsp;
-[![VirusTotal](https://img.shields.io/badge/VirusTotal-Проверка_v1.7-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal-Проверка_v1.7-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8/detection)
 
 [![Главная страница](https://img.shields.io/badge/🏠_Главная-Main-245680?style=for-the-badge)](README.md)
 &nbsp;

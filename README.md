@@ -10,9 +10,9 @@
 
 <br>
 
-[![Download Installer v1.7](https://img.shields.io/badge/⬇_Download_Installer-v1.7_Windows_x64-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.7/download/IWD2-Online-v1.7-Setup.exe)
+[![Download Installer v1.8](https://img.shields.io/badge/⬇_Download_Installer-v1.8_Windows_x64-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.8/download/IWD2-Online-v1.8-Setup.exe)
 &nbsp;
-[![VirusTotal](https://img.shields.io/badge/VirusTotal-Scan_v1.7-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8/detection)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal-Scan_v1.8-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/c4aab5623b2c68215c03f23333d6fd6026d89acc2994ea324fc82febb48ac9a8/detection)
 
 [![Инструкция целиком · Русский](https://img.shields.io/badge/🇷🇺_Инструкция_целиком-Русский-2ea44f?style=for-the-badge)](README.ru.md)
 &nbsp;
@@ -47,14 +47,14 @@
 | --- | --- | --- |
 | **Classic `2.01.101615`** | ✅ Verified / Проверено | Full HD 1920×1080 + centered HUD + Online multiplayer (`IWD2.exe`) |
 | **`ReBuild (19.07.26)`** | ✅ Verified / Проверено | Full HD 1920×1080 + centered HUD + Online multiplayer (`IWD2EE.exe`) |
-| **Other `v2.01` / unlisted builds**<br>*(GOG, 1С, Акелла, репаки, сборки с модами)* | ⚠️ At your own risk<br>*(на свой страх и риск)* | Works on most `v2.01` editions — the installer warns you and builds a separate `-Online-1.7` copy without touching the original.<br>Обычно работает на большинстве сборок `v2.01` — установщик предупредит и соберёт отдельную копию `-Online-1.7`, не трогая оригинал. |
+| **Other `v2.01` / unlisted builds**<br>*(GOG, 1С, Акелла, репаки, сборки с модами)* | ⚠️ At your own risk<br>*(на свой страх и риск)* | Works on most `v2.01` editions — the installer warns you and builds a separate `-Online-1.8` copy without touching the original.<br>Обычно работает на большинстве сборок `v2.01` — установщик предупредит и соберёт отдельную копию `-Online-1.8`, не трогая оригинал. |
 
 <details>
 <summary><b>⚙️ Что значит «другая сборка» и как она ставится — технические детали (RU / EN)</b></summary>
 
 <br>
 
-**Русский** — Если `IWD2.exe` не совпадает с проверенными SHA-256 (`2.01.101615` или `ReBuild 19.07.26`), установщик помечает сборку **«на свой риск»** и всё равно собирает отдельную копию `-Online-1.7` (оригинальная папка не меняется):
+**Русский** — Если `IWD2.exe` не совпадает с проверенными SHA-256 (`2.01.101615` или `ReBuild 19.07.26`), установщик помечает сборку **«на свой риск»** и всё равно собирает отдельную копию `-Online-1.8` (оригинальная папка не меняется):
 
 - **Сетевая игра (`dplayx.dll`):** патчит точку вызова DirectPlay `CoCreateInstance` по адресу `0x007A4DEC` (`FF 15 9C 75 84 00` → прямой `CALL`-хук, чтобы не конфликтовать с IAT-хуком `cnc-ddraw`). Работает на большинстве сборок `v2.01` (GOG, 1С, Акелла, Фаргус, фанатские репаки) с тем же смещением. На старых `2.00` или пересобранных NoCD с другими байтами патч безопасно пропускается (видно в `iwd2_online.log`).
 - **Full HD `1920×1080` (`Widescreen v3.08` + `cnc-ddraw`):** запускает Widescreen Mod `v3.08` с обёрткой `PATCH_TRY` вокруг перекомпиляции `.BCS`-скриптов, чтобы кастомные скрипты модов (например, IEex / `53IMPHRC.BCS`) не прерывали установку. Конфликт возможен, если в сборке уже стоит другой widescreen-мод или сторонний графический враппер вместо `cnc-ddraw`.
@@ -62,7 +62,7 @@
 
 ---
 
-**English** — When `IWD2.exe` does not match a verified SHA-256 (`2.01.101615` or `ReBuild 19.07.26`), the installer flags the build as **at your own risk** and installs selected components into a separate `-Online-1.7` copy (your original folder is never modified):
+**English** — When `IWD2.exe` does not match a verified SHA-256 (`2.01.101615` or `ReBuild 19.07.26`), the installer flags the build as **at your own risk** and installs selected components into a separate `-Online-1.8` copy (your original folder is never modified):
 
 - **Multiplayer (`dplayx.dll`):** patches the DirectPlay `CoCreateInstance` call site at `0x007A4DEC` (`FF 15 9C 75 84 00` → direct `CALL` hook, avoiding `cnc-ddraw` IAT hook conflicts). Works on most `v2.01` builds (GOG, localized editions, repacks) sharing this binary layout. If an older (`2.00`) or heavily altered NoCD EXE has different bytes at `0x007A4DEC`, the hook is skipped safely (visible in `iwd2_online.log`).
 - **Full HD `1920×1080` (`Widescreen v3.08` + `cnc-ddraw`):** runs Widescreen Mod `v3.08` with a `PATCH_TRY` wrapper around `.BCS` script recompilation so custom mod scripts (e.g. IEex / `53IMPHRC.BCS`) do not abort patching. Conflicts are mainly possible if another widescreen mod or a non-`cnc-ddraw` graphics wrapper is already installed.
@@ -84,8 +84,8 @@
 #### Установка (3 шага)
 
 1. Закройте игру. Используйте короткий путь латиницей, например `C:\Games\IWD2`, и оставьте место для копии игры.
-2. Запустите `IWD2-Online-v1.7-Setup.exe` и нажмите **Выбрать папку** (где лежит `IWD2.exe`). Установщик **сразу сам определит сборку** (`2.01.101615`, `ReBuild 19.07.26` или неизвестную версию на свой риск).
-3. Отметьте нужные галочки (**Full HD + панель по центру** и/или **Интернет**) и нажмите **Установить в копию** *(или **Установить (на свой риск)**)*. После завершения нажмите **Открыть папку** и запускайте `IWD2.exe` (или `IWD2EE.exe` для ReBuild) из новой папки `-Online-1.7`.
+2. Запустите `IWD2-Online-v1.8-Setup.exe` и нажмите **Выбрать папку** (где лежит `IWD2.exe`). Установщик **сразу сам определит сборку** (`2.01.101615`, `ReBuild 19.07.26` или неизвестную версию на свой риск).
+3. Отметьте нужные галочки (**Full HD + панель по центру** и/или **Интернет**) и нажмите **Установить в копию** *(или **Установить (на свой риск)**)*. После завершения нажмите **Открыть папку** и запускайте `IWD2.exe` (или `IWD2EE.exe` для ReBuild) из новой папки `-Online-1.8`.
 
 #### Как играть в кооперативе по сети
 
@@ -113,8 +113,8 @@
 #### Installation (3 steps)
 
 1. Close the game. Use a short writable ASCII path such as `C:\Games\IWD2` and leave disk space for a second copy.
-2. Run `IWD2-Online-v1.7-Setup.exe` and click **Browse for folder** (select the folder containing `IWD2.exe`). The installer **automatically detects your build** (`2.01.101615`, `ReBuild 19.07.26`, or an unknown build at your own risk).
-3. Choose the checkboxes (**Full HD + centered HUD** and/or **Online multiplayer**) and click **Install in a copy** *(or **Install (at own risk)**)*. When done, click **Open folder** and launch `IWD2.exe` (or `IWD2EE.exe` on ReBuild) from the new `-Online-1.7` folder.
+2. Run `IWD2-Online-v1.8-Setup.exe` and click **Browse for folder** (select the folder containing `IWD2.exe`). The installer **automatically detects your build** (`2.01.101615`, `ReBuild 19.07.26`, or an unknown build at your own risk).
+3. Choose the checkboxes (**Full HD + centered HUD** and/or **Online multiplayer**) and click **Install in a copy** *(or **Install (at own risk)**)*. When done, click **Open folder** and launch `IWD2.exe` (or `IWD2EE.exe` on ReBuild) from the new `-Online-1.8` folder.
 
 #### Multiplayer setup (LAN / Radmin VPN)
 

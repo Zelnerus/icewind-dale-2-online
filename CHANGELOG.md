@@ -4,6 +4,20 @@ All notable changes to **Icewind Dale II Online** are documented in this file.
 
 ---
 
+## [v1.8] — Custom 3D RPG buttons & UI polish
+
+### 🇷🇺 Русский
+- **Новые текстурные 3D-кнопки в стиле Icewind Dale II:** собственные HD-спрайты (кованая бронза с заклёпками для главной кнопки и тёмный резной камень/железо для остальных) без выдирания оригинальных ассетов игры.
+- **Объёмное 3D-нажатие и ховер:** отдельные нажатые 3D-спрайты с глубокой внутренней тенью и перевёрнутым бликом грани, тёплая золотая подсветка при наведении и 3-slice масштабирование без искажения резных уголков.
+- **Аккуратная типографика RU/EN:** уменьшен кегль текста на кнопках (~10%) и добавлена контрастная тень, чтобы русские и английские подписи свободно сидели внутри металлической рамки.
+
+### 🇬🇧 English
+- **Custom 3D RPG button textures:** original high-detail hammered bronze & dark carved stone/iron button sprites matching the Icewind Dale II menu frame (zero extracted game assets).
+- **Tactile 3D pressed & hover states:** dedicated recessed 3D pressed sprites with deep inward cast shadows and inverted bevel catchlights, warm golden hover rim, and 3-slice scaling so ornate corners stay sharp at any width.
+- **Refined RU/EN typography:** ~10% tighter button font sizing with crisp drop shadow so both Russian and English labels sit comfortably inside the carved metal rim.
+
+---
+
 ## [v1.7] — One-click auto-check & bilingual docs
 
 ### 🇷🇺 Русский

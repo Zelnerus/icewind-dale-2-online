@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import tkinter as tk
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageEnhance, ImageTk
 
 SKIN = Path(__file__).resolve().parent / "skin"
 IVORY = "#fff4d8"
@@ -10,6 +10,35 @@ GOLD = "#ebcc91"
 GRAY = "#cdc6b5"
 GREEN = "#99dda9"
 SALMON = "#ffad87"
+_BTN_ART = {}
+
+
+def _button_art(name):
+    if name not in _BTN_ART:
+        with Image.open(SKIN / f"{name}.png") as im:
+            _BTN_ART[name] = im.convert("RGB")
+    return _BTN_ART[name]
+
+
+def _slice3(im, tw, th):
+    sw = max(1, round(im.width * (th / im.height)))
+    scaled = im.resize((sw, th), Image.Resampling.LANCZOS)
+    cap = min(tw // 3, round(th * 1.15), sw // 3)
+    mid_target = tw - 2 * cap
+    left = scaled.crop((0, 0, cap, th))
+    right = scaled.crop((sw - cap, 0, sw, th))
+    mid_src = scaled.crop((cap, 0, sw - cap, th))
+    out = Image.new("RGB", (tw, th))
+    out.paste(left, (0, 0))
+    if mid_target > 0:
+        if mid_src.width >= mid_target:
+            x0 = (mid_src.width - mid_target) // 2
+            mid = mid_src.crop((x0, 0, x0 + mid_target, th))
+        else:
+            mid = mid_src.resize((mid_target, th), Image.Resampling.LANCZOS)
+        out.paste(mid, (cap, 0))
+    out.paste(right, (tw - cap, 0))
+    return out
 
 
 class Text:
@@ -133,6 +162,7 @@ class Button(tk.Canvas):
         self.caption = text
         self.command = cmd
         self.disabled = self.hot = self.down = False
+        self._tex = {}
         parent.create_window(parent.unit(x), parent.unit(y), anchor="nw", window=self)
         parent.buttons.append(self)
         self.bind("<Enter>", lambda e: self.hover(True))
@@ -180,53 +210,50 @@ class Button(tk.Canvas):
         )
         self.paint()
 
+    def _texture(self, key):
+        if key not in self._tex:
+            base = "btn_primary" if self.primary else "btn_secondary"
+            if key == "down":
+                im = _slice3(_button_art(base + "_down"), self.W, self.H)
+                im = ImageEnhance.Brightness(im).enhance(0.84 if self.primary else 0.92)
+            elif key == "hot":
+                im = _slice3(_button_art(base), self.W, self.H)
+                im = ImageEnhance.Brightness(im).enhance(1.16 if self.primary else 1.24)
+                im = ImageEnhance.Contrast(im).enhance(1.08)
+                d = ImageDraw.Draw(im, "RGBA")
+                d.rectangle([0, 0, self.W - 1, self.H - 1], outline=(255, 223, 145, 210), width=1)
+                d.line([(1, 1), (self.W - 2, 1)], fill=(255, 240, 190, 120), width=1)
+            elif key == "disabled":
+                im = _slice3(_button_art(base), self.W, self.H)
+                im = ImageEnhance.Color(im).enhance(0.30)
+                im = ImageEnhance.Brightness(im).enhance(0.62)
+            else:
+                im = _slice3(_button_art(base), self.W, self.H)
+                im = ImageEnhance.Brightness(im).enhance(0.86 if self.primary else 0.95)
+            self._tex[key] = ImageTk.PhotoImage(im, master=self)
+        return self._tex[key]
+
     def paint(self):
         self.delete("all")
-        w, h = self.W - 1, self.H - 1
+        w, h = self.W, self.H
         active = not self.disabled and (self.hot or self.focus_get() == self)
-        glow = "#ffdf91" if active else "#baa674" if self.primary else "#99927b"
-        high, low = (
-            ((91, 61, 31), (42, 28, 17))
-            if self.primary
-            else ((57, 55, 43), (25, 25, 20))
-        )
-        for y in range(3, h - 2):
-            mix = (y - 3) / (h - 5)
-            shade = 13 if active else 0
-            if self.down:
-                shade -= 12
-            rgb = [round(a * (1 - mix) + b * mix + shade) for a, b in zip(high, low)]
-            self.create_line(3, y, w - 2, y, fill="#%02x%02x%02x" % tuple(rgb))
-        self.create_rectangle(1, 1, w - 1, h - 1, outline=glow)
-        self.create_rectangle(3, 3, w - 3, h - 3, outline="#100e0b")
-        self.create_line(2, h - 2, 2, 2, w - 2, 2, fill="#71624a")
-        for a, b in [(1, 1), (-1, 1), (1, -1), (-1, -1)]:
-            x, y = (4 if a == 1 else w - 4), (4 if b == 1 else h - 4)
-            self.create_line(
-                x + a * 8,
-                y,
-                x + a * 6,
-                y + b * 3,
-                x + a * 3,
-                y + b * 6,
-                x,
-                y + b * 8,
-                fill=glow,
-            )
-        pos = h // 2 + int(self.down)
+        key = "disabled" if self.disabled else "down" if self.down else "hot" if active else "normal"
+        self.create_image(0, 0, image=self._texture(key), anchor="nw")
+        off = 1 if self.down else 0
         font = (
             "Georgia",
-            -self.unit(18 if self.primary else 16),
+            -self.unit(16 if self.primary else 14),
             "bold" if self.primary else "normal",
         )
-        self.create_text(
-            w // 2 + 1, pos + 1, text=self.caption, fill="black", font=font
-        )
+        for dx, dy in ((1, 1), (2, 2)):
+            self.create_text(
+                w // 2 + off + dx, h // 2 + off + dy, text=self.caption, fill="#090705", font=font
+            )
         self.fore = self.create_text(
-            w // 2,
-            pos,
+            w // 2 + off,
+            h // 2 + off,
             text=self.caption,
-            fill="#9c9585" if self.disabled else "#ffe1a3" if active else IVORY,
+            fill="#9c9585" if self.disabled else "#ffe6ad" if active else "#d8cab2" if self.down else IVORY,
             font=font,
         )
 

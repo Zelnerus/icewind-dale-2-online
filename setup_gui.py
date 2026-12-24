@@ -70,8 +70,8 @@ ERRORS = [
     ),
     (
         "Destination",
-        "Копия -Online-1.7 уже есть. Выберите её через «Выбрать папку» и повторите проверку.",
-        "An -Online-1.7 copy exists. Browse to it and check again.",
+        "Копия -Online-1.8 уже есть. Выберите её через «Выбрать папку» и повторите проверку.",
+        "An -Online-1.8 copy exists. Browse to it and check again.",
     ),
     (
         "Use a short",
@@ -170,7 +170,7 @@ def prompt(exc, step, log, lang):
         [
             intro,
             "https://github.com/Zelnerus/icewind-dale-2-online",
-            "v1.7  /  Windows " + platform.version(),
+            "v1.8  /  Windows " + platform.version(),
             STEPS[step][lang],
             describe(exc, step)[lang],
             type(exc).__name__ + (f" ({code})" if isinstance(code, int) else ""),
@@ -232,7 +232,7 @@ class Window:
         self.step = 0
         self.report = ""
         self.path.trace_add("write", self.reset)
-        root.title("Icewind Dale II Online   /   1.7")
+        root.title("Icewind Dale II Online   /   1.8")
         root.configure(bg=BG)
         root.iconbitmap(str(SKIN / "icewind.ico"))
         root.resizable(False, False)

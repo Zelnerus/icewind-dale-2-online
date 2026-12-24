@@ -1,10 +1,10 @@
 <div align="center">
 
-# ❄ Icewind Dale II Online · v1.7
+# ❄ Icewind Dale II Online · v1.8
 
-[![Download Installer v1.7](https://img.shields.io/badge/⬇_Download_Installer-v1.7_Windows_x64-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.7/download/IWD2-Online-v1.7-Setup.exe)
+[![Download Installer v1.8](https://img.shields.io/badge/⬇_Download_Installer-v1.8_Windows_x64-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.8/download/IWD2-Online-v1.8-Setup.exe)
 &nbsp;
-[![VirusTotal](https://img.shields.io/badge/VirusTotal-Scan_v1.7-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8/detection)
+[![VirusTotal](https://img.shields.io/badge/VirusTotal-Scan_v1.8-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/c4aab5623b2c68215c03f23333d6fd6026d89acc2994ea324fc82febb48ac9a8/detection)
 
 [![Main Page](https://img.shields.io/badge/🏠_Main_Page-Главная-245680?style=for-the-badge)](README.md)
 &nbsp;
@@ -29,11 +29,11 @@ Host a TCP/IP co-op game on Windows 10/11 over a LAN or a shared Radmin VPN netw
 ## Start a party
 
 1. Close the game. Each player downloads the same installer and prepares a short writable ASCII path such as `C:\Games\IWD2`. Allow space for a second copy and an internet connection for the two external mods.
-2. Run `IWD2-Online-v1.7-Setup.exe` and click **Browse for folder** to select the folder containing `IWD2.exe`. The installer **checks your build automatically** right after selection:
+2. Run `IWD2-Online-v1.8-Setup.exe` and click **Browse for folder** to select the folder containing `IWD2.exe`. The installer **checks your build automatically** right after selection:
    - `✓ Build 2.01.101615` — verified classic build.
    - `✓ ReBuild (19.07.26)` — verified ReBuild build.
    - `⚠ Unknown build (at your own risk)` — unlisted build; you can still try installing into a separate copy without touching the original.
-3. Choose which components to install (**Full HD + centered HUD** and/or **Online multiplayer**) and click **Install in a copy** *(or **Install (at own risk)**)*. When setup finishes, click **Open folder** and start `IWD2.exe` (or `IWD2EE.exe` on ReBuild) from the new `-Online-1.7` folder.
+3. Choose which components to install (**Full HD + centered HUD** and/or **Online multiplayer**) and click **Install in a copy** *(or **Install (at own risk)**)*. When setup finishes, click **Open folder** and start `IWD2.exe` (or `IWD2EE.exe` on ReBuild) from the new `-Online-1.8` folder.
 4. Join the same trusted LAN or private VPN. In the game, choose **Game mode → Protocol → TCP/IP**.
 
 | Host | Joining player |
@@ -62,7 +62,7 @@ The [checker](check.py) lists the exact accepted SHA-256 hashes. A match does no
 
 ### Technical notes on unlisted / custom builds
 
-When `IWD2.exe` is not in the verified SHA-256 table, the installer still builds a separate `-Online-1.7` copy without touching your original installation:
+When `IWD2.exe` is not in the verified SHA-256 table, the installer still builds a separate `-Online-1.8` copy without touching your original installation:
 
 - **Multiplayer (`dplayx.dll`):** patches the DirectPlay `CoCreateInstance` call site at `0x007A4DEC` (`FF 15 9C 75 84 00` → direct `CALL` hook, avoiding `cnc-ddraw` IAT hook conflicts). Works on most `v2.01` builds (GOG, localized editions, repacks) sharing this layout; if an older (`2.00`) or heavily altered NoCD EXE has different bytes, the hook is skipped safely.
 - **Full HD `1920×1080` (`Widescreen v3.08` + `cnc-ddraw`):** wraps `.BCS` script recompilation in `PATCH_TRY` so custom mod scripts (e.g. IEex / `53IMPHRC.BCS`) do not abort patching. Conflicts are mainly possible if another widescreen mod or non-`cnc-ddraw` wrapper is already installed.

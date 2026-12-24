@@ -1,3 +1,4 @@
+c4aab5623b2c68215c03f23333d6fd6026d89acc2994ea324fc82febb48ac9a8  download/IWD2-Online-v1.8-Setup.exe
 f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8  download/IWD2-Online-v1.7-Setup.exe
 930f475fa2b35a36b353b07a0cdeb402fea5ab5334b5fa08f917b6d959cfc0d8  download/IWD2-Online-v1.6-Setup.exe
 cecbf45faeae129fe25db7221feda1ee8ffe22ecee8c431a47ddd8274535c74e  download/IWD2-Online-v1.5-Setup.exe

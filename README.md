@@ -6,7 +6,7 @@
 
 ![Windows](https://img.shields.io/badge/Windows-x64-245680) ![IWD2](https://img.shields.io/badge/IWD2-2.01.101615-365372) ![HUD](https://img.shields.io/badge/1920×1080-Centered_HUD-177767)
 
-[**Download the Windows installer · v1.5**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.5/download/IWD2-Online-v1.5-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
+[**Download the Windows installer · v1.6**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.6/download/IWD2-Online-v1.6-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
 
 </div>
 
@@ -17,7 +17,7 @@ Host a TCP/IP game over a LAN or a shared Radmin VPN network. The installer crea
 ## Start a party
 
 1. Close the game. Each player downloads the same installer and selects the folder containing `IWD2.exe`. Use a short writable ASCII path such as `C:\Games\IWD2`. Allow space for a second copy and an internet connection for the two mods.
-2. Use **Browse for folder** and select **Check setup**. Review the component list, then choose **Install in a copy** if needed. When setup finishes, click **Open folder** and start `IWD2.exe` from the new `-Online-1.5` folder.
+2. Use **Browse for folder** and select **Check setup**. Choose which components to install (**Full HD + centered HUD** and/or **Online multiplayer**), then click **Install in a copy** if needed. When setup finishes, click **Open folder** and start `IWD2.exe` (or `IWD2EE.exe` on ReBuild) from the new `-Online-1.6` folder.
 3. Join the same trusted LAN or private VPN. In the game, choose **Game mode → Protocol → TCP/IP**.
 
 | Host | Joining player |
@@ -36,10 +36,11 @@ The check covers known files and selected video settings. The destination appear
 
 | Input | Installer behavior |
 | --- | --- |
-| Tested Russian 2.01.101615 EXE and local `Data` + `CD2\Data` | Checks the executable hash and data layout, then builds a copy |
+| Tested Russian 2.01.101615 EXE and local `Data` + `CD2\Data` | Verified build — installs selected components into a sibling copy |
+| Tested ReBuild (19.07.26) build (`iwd2.exe` + `IWD2EE.exe`) | Verified build — supports both Online and 1920×1080 centered HUD |
 | Matching v1.0 online setup | Uses the same process, no intermediate patch required |
 | Recognized widescreen executable | Keeps the EXE intact and checks each HUD resource and the network module |
-| Different executable, missing resources, other editions | Unsupported until verified. A matching version label alone is insufficient |
+| Different executable or other installed mods | Marked as unknown (**at your own risk**), still installable into a separate copy without touching the original |
 
 The [checker](check.py) lists the exact accepted SHA-256. A match does not guarantee that other mods are compatible. Artwork and fonts retain their original pixel sizes. For rollback, launch the original game. Copy any new saves you want to keep before removing a modded folder.
 

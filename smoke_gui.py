@@ -3,6 +3,7 @@
 import time
 from pathlib import Path
 from unittest.mock import patch
+import check
 import setup_gui as gui
 
 
@@ -31,20 +32,55 @@ def smoke():
         if language != window.lang:
             window.toggle()
         window.path.set(str(Path.cwd()))
-        with patch.object(gui, "plan", return_value={"hud"}), patch.object(
+        info_rebuild = check.BuildInfo(
+            profile="rebuild",
+            sha=check.REBUILD_GAME,
+            wide=False,
+            jobs={"online", "wide", "hud", "settings"},
+            risky=False,
+            launcher="IWD2EE.exe",
+        )
+        with patch.object(gui, "inspect", return_value=info_rebuild), patch.object(
             gui, "preflight"
-        ), patch.object(gui, "install", return_value=Path.cwd() / "copy") as install:
+        ), patch.object(gui, "install", return_value=Path.cwd() / "copy") as inst:
             window.action()
             wait()
-            assert window.state == "ready" and not install.called
+            assert window.state == "ready" and not inst.called
+            # Toggle Full HD off -> only Online selected
+            window.chk_fullhd.toggle()
+            assert not window.want_fullhd and window.want_online
+            assert window.selected_jobs() == {"online"}
+            # Toggle Full HD back on
+            window.chk_fullhd.toggle()
+            assert window.want_fullhd and window.want_online
             window.action()
             wait()
-            assert window.state == "done" and install.call_count == 1
+            assert window.state == "done" and inst.call_count == 1
+
+        # Verify unknown / risky build still allows install!
+        window.path.set(str(Path.cwd()) + "_unknown")
+        info_risky = check.BuildInfo(
+            profile="unknown",
+            sha="0" * 64,
+            wide=False,
+            jobs={"online", "wide", "hud"},
+            risky=True,
+            warnings=["unknown_exe"],
+        )
+        with patch.object(gui, "inspect", return_value=info_risky), patch.object(
+            gui, "preflight"
+        ):
+            window.action()
+            wait()
+            assert window.state == "ready"
+            assert window.info.risky
+
+        # Verify error help dialog & opt-in clipboard copy
         window.path.set("unknown")
         with patch.object(gui.tk.Misc, "clipboard_clear") as clear, patch.object(
             gui.tk.Misc, "clipboard_append"
         ) as append, patch.object(
-            gui, "plan", side_effect=FileNotFoundError("sensitivePath")
+            gui, "inspect", side_effect=FileNotFoundError("sensitivePath")
         ):
             window.action()
             wait()

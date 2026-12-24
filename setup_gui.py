@@ -14,9 +14,9 @@ from tkinter import filedialog
 
 import customtkinter as ct
 
-from theme import Menu, Text, Button, SKIN, IVORY, GOLD, GRAY, GREEN, SALMON
-from check import plan
-from install import install, destination, preflight
+from theme import Menu, Text, Button, Check, SKIN, IVORY, GOLD, GRAY, GREEN, SALMON
+from check import inspect, FULLHD_JOBS, ONLINE_JOBS
+from install import install, destination, preflight, filter_jobs
 
 ct.set_appearance_mode("dark")
 BG, WHITE, INK, MUTED, LINE, RED, ACCENT = (
@@ -45,8 +45,8 @@ ERRORS = [
     ),
     (
         "Unsupported build",
-        "Версия игры не подходит или не хватает данных. Нужна сборка 2.01.101615 с папками Data и CD2\\Data.",
-        "Unknown build or missing data. Use the supported 2.01.101615 build with Data and CD2\\Data.",
+        "В папке не хватает файлов игры. Нужны icewind2.ini, CHITIN.KEY, dialog.tlk, Data и CD2\\Data.",
+        "Missing game data. Need icewind2.ini, CHITIN.KEY, dialog.tlk, Data and CD2\\Data.",
     ),
     (
         "Existing widescreen",
@@ -70,8 +70,8 @@ ERRORS = [
     ),
     (
         "Destination",
-        "Копия -Online-1.5 уже есть. Выберите её через «Выбрать папку» и повторите проверку.",
-        "An -Online-1.5 copy exists. Browse to it and check again.",
+        "Копия -Online-1.6 уже есть. Выберите её через «Выбрать папку» и повторите проверку.",
+        "An -Online-1.6 copy exists. Browse to it and check again.",
     ),
     (
         "Use a short",
@@ -153,7 +153,7 @@ def prompt(exc, step, log, lang):
         line
         for line in log.splitlines()
         if re.fullmatch(
-            r"IWD2\.exe SHA-256: [a-f0-9]{64}|Bytes: [0-9]+|(?:icewind2\.ini|CHITIN\.KEY|dialog\.tlk|Data|CD2/Data) (?:OK|MISSING)",
+            r"IWD2\.exe SHA-256: [a-f0-9]{64}|Bytes: [0-9]+|Profile: (?:classic|rebuild|unknown) \((?:verified|risky)\)|(?:icewind2\.ini|CHITIN\.KEY|dialog\.tlk|Data|CD2/Data) (?:OK|MISSING)",
             line,
         )
     ]
@@ -170,7 +170,7 @@ def prompt(exc, step, log, lang):
         [
             intro,
             "https://github.com/Zelnerus/icewind-dale-2-online",
-            "v1.5  /  Windows " + platform.version(),
+            "v1.6  /  Windows " + platform.version(),
             STEPS[step][lang],
             describe(exc, step)[lang],
             type(exc).__name__ + (f" ({code})" if isinstance(code, int) else ""),
@@ -222,14 +222,17 @@ class Window:
         )
         self.events = queue.Queue()
         self.path = tk.StringVar()
+        self.want_fullhd = True
+        self.want_online = True
         self.state = "idle"
+        self.info = None
         self.jobs = None
         self.game = None
         self.failure = None
         self.step = 0
         self.report = ""
         self.path.trace_add("write", self.reset)
-        root.title("Icewind Dale II Online   /   1.5")
+        root.title("Icewind Dale II Online   /   1.6")
         root.configure(bg=BG)
         root.iconbitmap(str(SKIN / "icewind.ico"))
         root.resizable(False, False)
@@ -251,6 +254,34 @@ class Window:
             return
         self.root.after_cancel(self.timer)
         self.root.destroy()
+
+    def on_check_change(self):
+        self.want_fullhd = self.chk_fullhd.get()
+        self.want_online = self.chk_online.get()
+        if self.info is not None and self.state in ("ready", "done") and self.game in (None, self.source):
+            selected = self.selected_jobs()
+            if selected:
+                self.state = "ready"
+                self.game = None
+                self.step = 1
+            elif self.want_fullhd or self.want_online:
+                self.state = "done"
+                self.game = self.source
+                self.step = 6
+            else:
+                self.state = "ready"
+                self.game = None
+                self.step = 1
+        self.render()
+
+    def selected_jobs(self):
+        if self.info is None:
+            return set()
+        return filter_jobs(
+            self.info.jobs,
+            want_fullhd=self.want_fullhd,
+            want_online=self.want_online,
+        )
 
     def draw(self):
         t = self.tr
@@ -285,24 +316,28 @@ class Window:
             c, 624, 211, 348, 39, t("Выбрать папку", "Browse for folder"), self.choose
         )
         c.rule(267)
-        self.total = Text(c, 798, 288, "", 17, GOLD, bold=True)
-        self.rows = {}
-        for i, (k, name) in enumerate(
-            zip(
-                ("online", "graphics", "wide", "hud"),
-                (
-                    t("Сетевая игра", "Multiplayer"),
-                    t("Графика", "Graphics") + " · cnc-ddraw",
-                    "1920 × 1080",
-                    t("Панель по центру", "Centered HUD"),
-                ),
-            )
-        ):
-            y = 320 + i * 30
-            icon = Text(c, 634, y, "", 15, GRAY, family="Segoe UI Symbol")
-            Text(c, 651, y, name, 16, IVORY, "w")
-            status = Text(c, 969, y, "", 15, GRAY, "e")
-            self.rows[k] = icon, status
+        self.badge = Text(c, 798, 288, "", 15, GOLD, bold=True, width=348)
+        self.chk_fullhd = Check(
+            c,
+            624,
+            312,
+            348,
+            38,
+            t("Full HD + панель по центру", "Full HD + centered HUD"),
+            self.on_check_change,
+            checked=self.want_fullhd,
+        )
+        self.chk_online = Check(
+            c,
+            624,
+            358,
+            348,
+            38,
+            t("Интернет (сетевая игра)", "Online multiplayer"),
+            self.on_check_change,
+            checked=self.want_online,
+        )
+        self.subnote = Text(c, 798, 412, "", 13, GRAY, width=348, family="Segoe UI")
         self.meter = c.progress()
         self.note = Text(c, 798, 477, "", 15, GRAY, width=348, family="Segoe UI")
         self.start = Button(c, 624, 517, 348, 45, "", self.action, True)
@@ -322,7 +357,7 @@ class Window:
         if self.state == "busy":
             return
         self.state = "idle"
-        self.failure = self.jobs = self.game = None
+        self.failure = self.info = self.jobs = self.game = None
         self.step = 0
         self.render()
 
@@ -332,42 +367,100 @@ class Window:
             self.path.set(folder)
             self.entry.xview_moveto(1)
 
+    def _badge_text(self):
+        t = self.tr
+        if self.info is None:
+            return t("Компоненты", "Components"), GOLD
+        if self.info.profile == "classic" and not self.info.risky:
+            return t("✓ Сборка 2.01.101615", "✓ Build 2.01.101615"), GREEN
+        if self.info.profile == "rebuild" and not self.info.risky:
+            return t("✓ Сборка ReBuild (19.07.26)", "✓ ReBuild (19.07.26)"), GREEN
+        if self.info.profile == "classic":
+            return t("⚠ 2.01.101615 · изменённые файлы", "⚠ 2.01.101615 · modified files"), RED
+        if self.info.profile == "rebuild":
+            return t("⚠ ReBuild · изменённые файлы", "⚠ ReBuild · modified files"), RED
+        return (
+            t(
+                "⚠ Неизвестная версия · на свой страх и риск",
+                "⚠ Unknown build · at your own risk",
+            ),
+            RED,
+        )
+
     def render(self):
         t = self.tr
         busy = self.state == "busy"
-        for widget in (self.entry, self.browse, self.langbtn, self.start):
+        for widget in (self.entry, self.browse, self.langbtn, self.chk_fullhd, self.chk_online):
             widget.configure(state="disabled" if busy else "normal")
         self.helpbtn.configure(
             state="disabled" if busy else "normal",
             text=t("Выход", "Exit"),
             command=self.close,
         )
-        known = self.jobs is not None
-        changes = 0
-        for key, (icon, status) in self.rows.items():
-            needed = known and (
-                key in self.jobs or (key == "graphics" and "settings" in self.jobs)
+
+        btext, bcolor = self._badge_text()
+        self.badge.configure(text=btext, text_color=bcolor)
+
+        known = self.info is not None
+        if not known:
+            self.chk_fullhd.configure(status="—", status_color=MUTED)
+            self.chk_online.configure(status="—", status_color=MUTED)
+            self.subnote.configure(
+                text=t("1920×1080, cnc-ddraw, HUD  ·  dplayx.dll", "1920×1080, cnc-ddraw, HUD  ·  dplayx.dll"),
+                text_color=MUTED,
             )
-            changes += int(needed)
-            if not known:
-                mark, word, color = "◇", "—", MUTED
-            elif needed:
-                repair = (key == "hud" and "wide" not in self.jobs) or (
-                    key == "graphics" and key not in self.jobs
+        else:
+            fh_needed = bool(self.info.jobs & FULLHD_JOBS)
+            on_needed = bool(self.info.jobs & ONLINE_JOBS)
+            if not self.want_fullhd:
+                self.chk_fullhd.configure(
+                    status=t("Пропустить", "Skip"), status_color=MUTED
                 )
-                mark, word, color = (
-                    "●",
-                    t("Настроить", "Configure") if repair else t("Добавить", "Install"),
-                    RED,
+            elif fh_needed:
+                repair = "wide" not in self.info.jobs
+                self.chk_fullhd.configure(
+                    status=t("Настроить", "Configure") if repair else t("Добавить", "Install"),
+                    status_color=RED,
                 )
             else:
-                mark, word, color = "✓", t("Установлено", "Installed"), GREEN
-            icon.configure(text=mark, text_color=color)
-            status.configure(text=word, text_color=color)
-        self.total.configure(
-            text=t("Компоненты", "Components")
-            + (f"   {4-changes} / 4" if known else "")
-        )
+                self.chk_fullhd.configure(
+                    status=t("Установлено", "Installed"), status_color=GREEN
+                )
+
+            if not self.want_online:
+                self.chk_online.configure(
+                    status=t("Пропустить", "Skip"), status_color=MUTED
+                )
+            elif on_needed:
+                self.chk_online.configure(
+                    status=t("Добавить", "Install"), status_color=RED
+                )
+            else:
+                self.chk_online.configure(
+                    status=t("Установлено", "Installed"), status_color=GREEN
+                )
+
+            if self.info.risky:
+                self.subnote.configure(
+                    text=t(
+                        "Установка возможна на свой страх и риск (в копию)",
+                        "Installable at your own risk (into a copy)",
+                    ),
+                    text_color=RED,
+                )
+            else:
+                self.subnote.configure(
+                    text=t(
+                        "Проверенная сборка · оригинал не изменится",
+                        "Verified build · original stays untouched",
+                    ),
+                    text_color=MUTED,
+                )
+
+        selected = self.selected_jobs()
+        nothing_checked = self.state == "ready" and not (self.want_fullhd or self.want_online)
+        self.start.configure(state="disabled" if (busy or nothing_checked) else "normal")
+
         self.meter.set(self.step / 6)
         color = MUTED
         if busy:
@@ -381,9 +474,20 @@ class Window:
                 text=t("Как спросить ChatGPT", "Ask ChatGPT for help"),
                 command=self.help,
             )
-        elif self.state == "ready":
+        elif nothing_checked:
             caption = t("Установить в копию", "Install in a copy")
-            online = bool(self.jobs & {"wide", "graphics", "rebuild"})
+            color = RED
+            note = t(
+                "Отметьте хотя бы один пункт выше.",
+                "Select at least one option above.",
+            )
+        elif self.state == "ready":
+            caption = (
+                t("Установить (на свой риск)", "Install (at own risk)")
+                if self.info and self.info.risky
+                else t("Установить в копию", "Install in a copy")
+            )
+            dl = bool(selected & {"wide", "graphics", "rebuild"})
             note = (
                 t(
                     "Создадим копию рядом с игрой.",
@@ -392,21 +496,22 @@ class Window:
                 + "\n"
                 + (
                     t("Потребуется интернет.", "Internet required.")
-                    if online
+                    if dl
                     else t("Загрузка не нужна.", "No downloads needed.")
                 )
             )
         elif self.state == "done":
             caption = t("Открыть папку", "Open folder")
+            launcher = self.info.launcher if self.info else "IWD2.exe"
             note = (
                 t(
-                    "Уже установлено. Файлы не изменены.",
-                    "Already installed. No files changed.",
+                    "Выбранное уже установлено. Файлы не изменены.",
+                    "Selected items already installed. No files changed.",
                 )
                 if self.game == self.source
                 else t(
-                    "Готово. Запустите IWD2.exe из новой папки.",
-                    "Ready. Start IWD2.exe from the new folder.",
+                    f"Готово. Запустите {launcher} из новой папки.",
+                    f"Ready. Start {launcher} from the new folder.",
                 )
             )
         else:
@@ -436,16 +541,23 @@ class Window:
         if not raw:
             self.choose()
             return
-        expected = self.jobs if self.state == "ready" else None
+        installing = self.state == "ready"
+        if installing and not (self.want_fullhd or self.want_online):
+            return
+        expected = self.selected_jobs() if installing else None
+        want_fh = self.want_fullhd
+        want_on = self.want_online
         self.source = Path(raw).absolute()
         self.state = "busy"
         self.step = 0
         self.render()
         threading.Thread(
-            target=self.worker, args=(self.source, expected), daemon=True
+            target=self.worker,
+            args=(self.source, expected, want_fh, want_on),
+            daemon=True,
         ).start()
 
-    def worker(self, source, expected):
+    def worker(self, source, expected, want_fh, want_on):
         out = StringIO()
 
         def step(i):
@@ -454,12 +566,25 @@ class Window:
         try:
             with redirect_stdout(out):
                 if expected is None:
-                    jobs = plan(source)
-                    if jobs:
+                    info = inspect(source, allow_unknown=True)
+                    selected = filter_jobs(
+                        info.jobs, want_fullhd=want_fh, want_online=want_on
+                    )
+                    if selected:
                         preflight(source, destination(source))
-                    self.events.put(("ready", jobs) if jobs else ("done", source))
+                    self.events.put(
+                        ("ready", info) if (selected or not (want_fh or want_on)) else ("done", (source, info))
+                    )
                 else:
-                    self.events.put(("done", install(source, step, expected)))
+                    dest = install(
+                        source,
+                        step,
+                        expected=expected,
+                        want_fullhd=want_fh,
+                        want_online=want_on,
+                        allow_unknown=True,
+                    )
+                    self.events.put(("done", (dest, self.info)))
         except (SystemExit, Exception) as exc:
             self.events.put(("error", (exc, out.getvalue())))
 
@@ -470,16 +595,21 @@ class Window:
                 self.step = value
             elif kind == "ready":
                 self.state = "ready"
-                self.jobs = value
+                self.info = value
+                self.jobs = value.jobs
                 self.step = 1
             elif kind == "done":
+                dest, info = value
                 self.state = "done"
-                self.game = value
+                self.game = dest
+                if info is not None:
+                    self.info = info
                 self.jobs = set()
                 self.step = 6
             else:
                 self.state = "error"
                 self.failure, self.report = value
+                self.info = None
                 self.jobs = None
             self.render()
         self.timer = self.root.after(70, self.poll)

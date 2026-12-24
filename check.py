@@ -1,32 +1,17 @@
-import sys
-from settings import settings
+from dataclasses import dataclass, field
 import hashlib
 from pathlib import Path
+import sys
 
+from settings import settings
+
+# Classic Icewind Dale II 2.01.101615
 GAME = "d5a2e6347af30c7d7a87f341aae78a3302614fd25075827b9eadd2f07aacc878"
 MODDED = "6025d05932ca33e93a82d79a52cb23dafbbe82d72429c3d00a071a8ec6c35020"
 
-
-def check(source):
-    exe = source / "IWD2.exe"
-    if not exe.is_file():
-        raise SystemExit("IWD2.exe missing. Select the game folder.")
-    sha = digest(exe)
-    print("IWD2.exe SHA-256:", sha)
-    print("Bytes:", exe.stat().st_size)
-    missing = []
-    for name in ("icewind2.ini", "CHITIN.KEY", "dialog.tlk", "Data", "CD2/Data"):
-        path = source / name
-        ok = any(path.glob("*.bif")) if name.endswith("Data") else path.is_file()
-        print(name, "OK" if ok else "MISSING")
-        if not ok:
-            missing.append(name)
-    if sha not in (GAME, MODDED) or missing:
-        raise SystemExit("Unsupported build or missing data. No changes made.")
-    if sha == GAME and (source / "widescreen").exists():
-        raise SystemExit("Existing widescreen folder. Use a fresh game copy.")
-    return sha
-
+# Icewind Dale II ReBuild (19.07.26 / GOG LAA + IWD2EE 3.4.2)
+REBUILD_GAME = "d3c3c0609400b605ac635bdedd43c41423a009724922a030ae8c9f8f5e41b770"
+REBUILD_MODDED = "f54ca54c486252c1affb4bde3fe6c659a2688fdd1974418cbb8e4a33c5bdf6b0"
 
 HUD = {
     "GACTN118.mos": (
@@ -66,10 +51,44 @@ HUD = {
         "c86fbf4d7a8fa021b2ddfdfbf1aa7a5f2337cf368424788b49b4e41b93439324",
     ),
 }
+
+REBUILD_PRE_WIDE_HUD = {
+    "GCOMM118.mos": "ef5e42114f0e009c4360bd0c7c14591c0dcb7190944e7a4b5c5a9e15b31e2143",
+    "GCOMM128.mos": "72ac5ed94b2237a9348cd1bfb0f3c680e5f87d50f1c20b7cf4202d7787a6d439",
+}
+
+REBUILD_HUD = {
+    **HUD,
+    "GCOMM118.mos": (
+        "60204ecfbb9d3988ac895ac4ee06b8e246489c55786b2c6116aab7f743243103",
+        "d1a2c1021669c02b3be35c57735c2a6a65337067bbbfd63b062e06073feb1315",
+    ),
+    "GCOMM128.mos": (
+        "ff7161b36a6c6be78d4a5dd054e8ce9b763b7854c129a9a2571c02d0a9e61b9a",
+        "919272566312cf879801c66c4e6846e0556ec95373cc72aafd45e69b7395f765",
+    ),
+}
+
 DLL = "b4e66216c880d450d64907389b1fd83bc9e6e6447a841340fb70cf9e8a0f8a48"
 DDRAW = "85e0f7d530dfda134793a57cb3e76b0287dcc96892ee57162dd68f47283b03a9"
+REBUILD_DDRAW = "7fa0770e930f21640241c0f375bf8f422cb5303d2e06a30e9162ef0dad955d77"
+KNOWN_DDRAW = (DDRAW, REBUILD_DDRAW)
 SHADER = "Shaders/interpolation/lanczos2-sharp.glsl"
 SHADER_HASH = "31ce41ff6aea6269a36d0b805f651a95646dceb2462b5212e366d39b2d9a8a3d"
+
+FULLHD_JOBS = frozenset({"graphics", "settings", "wide", "rebuild", "hud"})
+ONLINE_JOBS = frozenset({"online"})
+
+
+@dataclass
+class BuildInfo:
+    profile: str  # "classic" | "rebuild" | "unknown"
+    sha: str
+    wide: bool
+    jobs: set = field(default_factory=set)
+    risky: bool = False
+    warnings: list = field(default_factory=list)
+    launcher: str = "IWD2.exe"
 
 
 def digest(path):
@@ -82,19 +101,79 @@ def digest(path):
     return h.hexdigest()
 
 
-def plan(source):
-    wide = check(source) == MODDED
+def hud_table(profile):
+    return REBUILD_HUD if profile == "rebuild" else HUD
+
+
+def expected_modded(profile):
+    if profile == "classic":
+        return MODDED
+    if profile == "rebuild":
+        return REBUILD_MODDED
+    return None
+
+
+def check(source, allow_unknown=False):
+    exe = source / "IWD2.exe"
+    if not exe.is_file():
+        raise SystemExit("IWD2.exe missing. Select the game folder.")
+    sha = digest(exe)
+    print("IWD2.exe SHA-256:", sha)
+    print("Bytes:", exe.stat().st_size)
+    missing = []
+    for name in ("icewind2.ini", "CHITIN.KEY", "dialog.tlk", "Data", "CD2/Data"):
+        path = source / name
+        ok = any(path.glob("*.bif")) if name.endswith("Data") else path.is_file()
+        print(name, "OK" if ok else "MISSING")
+        if not ok:
+            missing.append(name)
+    if missing:
+        raise SystemExit("Unsupported build or missing data. No changes made.")
+    known = sha in (GAME, MODDED, REBUILD_GAME, REBUILD_MODDED)
+    if not known and not allow_unknown:
+        raise SystemExit("Unsupported build or missing data. No changes made.")
+    if sha in (GAME, REBUILD_GAME) and (source / "widescreen").exists():
+        if not allow_unknown:
+            raise SystemExit("Existing widescreen folder. Use a fresh game copy.")
+    return sha
+
+
+def inspect(source, allow_unknown=True):
+    sha = check(source, allow_unknown=allow_unknown)
+    warnings = []
+    launcher = "IWD2EE.exe" if (source / "IWD2EE.exe").is_file() else "IWD2.exe"
+
+    if sha in (GAME, MODDED):
+        profile = "classic"
+        wide = sha == MODDED
+    elif sha in (REBUILD_GAME, REBUILD_MODDED):
+        profile = "rebuild"
+        wide = sha == REBUILD_MODDED
+    else:
+        profile = "unknown"
+        wide = (source / "widescreen").exists() or (source / "Override" / "guiw10.chu").is_file()
+        warnings.append("unknown_exe")
+
+    if sha in (GAME, REBUILD_GAME) and (source / "widescreen").exists():
+        warnings.append("existing_widescreen")
+
     network = digest(source / "dplayx.dll")
     if network not in (DLL, None):
-        raise SystemExit("Unknown dplayx.dll. Check installed networking mods.")
+        if not allow_unknown:
+            raise SystemExit("Unknown dplayx.dll. Check installed networking mods.")
+        warnings.append("unknown_dplayx")
+
     renderer = digest(source / "ddraw.dll")
-    if renderer not in (DDRAW, None):
-        raise SystemExit("Unknown ddraw.dll. Check installed graphics mods.")
+    if renderer not in (*KNOWN_DDRAW, None):
+        if not allow_unknown:
+            raise SystemExit("Unknown ddraw.dll. Check installed graphics mods.")
+        warnings.append("unknown_ddraw")
+
     jobs = set()
-    if not network:
+    if network != DLL:
         jobs.add("online")
     if (
-        not renderer
+        renderer not in KNOWN_DDRAW
         or not (source / "ddraw.ini").is_file()
         or digest(source / SHADER) != SHADER_HASH
     ):
@@ -103,23 +182,53 @@ def plan(source):
         jobs.add("settings")
     if not wide:
         jobs.update(("wide", "hud"))
-    for name, (old, new) in HUD.items():
+
+    table = hud_table(profile)
+    pre_allowed = REBUILD_PRE_WIDE_HUD if profile == "rebuild" else {}
+    for name, (old, new) in table.items():
         current = digest(source / "Override" / name)
         if current is None:
             if wide:
                 jobs.update(("rebuild", "hud"))
-        elif not wide or current not in (old, new):
-            raise SystemExit(
-                "Unknown HUD files. Other interface mods may be installed."
-            )
+        elif not wide:
+            if current != pre_allowed.get(name):
+                if not allow_unknown:
+                    raise SystemExit(
+                        "Unknown HUD files. Other interface mods may be installed."
+                    )
+                if "unknown_hud" not in warnings:
+                    warnings.append("unknown_hud")
+        elif current not in (old, new):
+            if not allow_unknown:
+                raise SystemExit(
+                    "Unknown HUD files. Other interface mods may be installed."
+                )
+            if "unknown_hud" not in warnings:
+                warnings.append("unknown_hud")
+            jobs.add("hud")
         elif current == old:
             jobs.add("hud")
+
+    risky = profile == "unknown" or bool(warnings)
+    print("Profile:", profile, "(risky)" if risky else "(verified)")
     print("Required:", ", ".join(sorted(jobs)) or "none")
-    return jobs
+    return BuildInfo(
+        profile=profile,
+        sha=sha,
+        wide=wide,
+        jobs=jobs,
+        risky=risky,
+        warnings=warnings,
+        launcher=launcher,
+    )
+
+
+def plan(source, allow_unknown=False):
+    return inspect(source, allow_unknown=allow_unknown).jobs
 
 
 if __name__ == "__main__":
-    plan(
+    inspect(
         Path(
             sys.argv[1]
             if len(sys.argv) > 1

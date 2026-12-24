@@ -1,6 +1,7 @@
 from pathlib import Path
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -9,7 +10,18 @@ import zipfile
 
 from hud import center
 from settings import settings
-from check import plan, MODDED, HUD, DLL, SHADER, SHADER_HASH, digest
+from check import (
+    inspect,
+    expected_modded,
+    hud_table,
+    DLL,
+    KNOWN_DDRAW,
+    SHADER,
+    SHADER_HASH,
+    FULLHD_JOBS,
+    ONLINE_JOBS,
+    digest,
+)
 
 HERE = Path(__file__).resolve().parent
 
@@ -48,9 +60,10 @@ def download(tmp, url, checksum):
 
 
 def configure(game, tmp):
-    for name in ("ddraw.dll", "cnc-ddraw config.exe"):
-        if not (game / name).exists():
-            shutil.copyfile(tmp / name, game / name)
+    if digest(game / "ddraw.dll") not in KNOWN_DDRAW:
+        shutil.copyfile(tmp / "ddraw.dll", game / "ddraw.dll")
+    if not (game / "cnc-ddraw config.exe").exists():
+        shutil.copyfile(tmp / "cnc-ddraw config.exe", game / "cnc-ddraw config.exe")
     for shader in (tmp / "Shaders").rglob("*"):
         dest = game / shader.relative_to(tmp)
         if shader.is_file() and not dest.exists():
@@ -86,6 +99,22 @@ def paths(game, target):
             raise OSError("Cannot update the copied icewind2.ini")
 
 
+def patch_widescreen_core(core_path):
+    """Wrap BCS decompile/compile in PATCH_TRY so IWD2EE/IEex custom scripts do not abort Widescreen."""
+    txt = core_path.read_text(encoding="latin1")
+    updated = re.sub(
+        r"DECOMPILE_BCS_TO_BAF\s+REPLACE_TEXTUALLY[^\r\n]+\s+COMPILE_BAF_TO_BCS",
+        lambda m: (
+            "PATCH_TRY "
+            + m.group(0)
+            + " WITH DEFAULT PATCH_PRINT ~Skipping %SOURCE_RES%.BCS~ END"
+        ),
+        txt,
+    )
+    if updated != txt:
+        core_path.write_text(updated, encoding="latin1")
+
+
 def weidu(game):
     subprocess.run(
         [
@@ -106,30 +135,35 @@ def weidu(game):
     )
 
 
-def regenerate(game, tmp):
+def regenerate(game, tmp, profile):
     # Read unmodified resources via the copied INI aliases in an isolated WeiDU folder.
     for f in ("CHITIN.KEY", "IWD2.exe", "dialog.tlk", "icewind2.ini"):
         shutil.copyfile(game / f, tmp / f)
     (tmp / "Override").mkdir()
     core = tmp / "widescreen/core.tpa"
     script = core.read_bytes().split(b"INCLUDE ~widescreen/%lib%/get_dim")[0]
-    core.write_bytes(script + b"""OUTER_SET x = 1920
+    core.write_bytes(
+        script
+        + b"""OUTER_SET x = 1920
 OUTER_SET y = 1080
 INCLUDE ~widescreen/lib/load_chu.tpa~
 INCLUDE ~widescreen/lib/patch_chu.tpa~
 INCLUDE ~widescreen/lib/patch_mos.tpa~
-""")
+"""
+    )
     weidu(tmp)
     (game / "Override").mkdir(exist_ok=True)
-    for name, pair in HUD.items():
+    table = hud_table(profile)
+    for name, pair in table.items():
         dest = game / "Override" / name
         if not dest.exists():
-            verify(tmp / "Override" / name, pair[0])
+            if profile != "unknown":
+                verify(tmp / "Override" / name, pair[0])
             shutil.copyfile(tmp / "Override" / name, dest)
 
 
 def destination(source):
-    return source.with_name(source.name + "-Online-1.5")
+    return source.with_name(source.name + "-Online-1.6")
 
 
 def preflight(source, target):
@@ -148,10 +182,27 @@ def preflight(source, target):
     return size
 
 
-def install(source, progress=lambda step: None, expected=None):
+def filter_jobs(all_jobs, want_fullhd=True, want_online=True):
+    allowed = set()
+    if want_fullhd:
+        allowed |= FULLHD_JOBS
+    if want_online:
+        allowed |= ONLINE_JOBS
+    return all_jobs & allowed
+
+
+def install(
+    source,
+    progress=lambda step: None,
+    expected=None,
+    want_fullhd=True,
+    want_online=True,
+    allow_unknown=True,
+):
     progress(0)
     source = source.resolve(strict=True)
-    jobs = plan(source)
+    info = inspect(source, allow_unknown=allow_unknown)
+    jobs = filter_jobs(info.jobs, want_fullhd=want_fullhd, want_online=want_online)
     if expected is not None and jobs != expected:
         raise SystemExit("Game changed. Check again.")
     if not jobs:
@@ -189,29 +240,46 @@ def install(source, progress=lambda step: None, expected=None):
             progress(3)
             if "graphics" in jobs:
                 configure(game, tmp)
-            settings(game, apply=True)
+            if want_fullhd:
+                settings(game, apply=True)
             paths(game, game)
             if "wide" in jobs:
-                shutil.copytree(tmp / "widescreen", game / "widescreen")
+                ws_dst = game / "widescreen"
+                if ws_dst.exists():
+                    shutil.rmtree(ws_dst)
+                shutil.copytree(tmp / "widescreen", ws_dst)
+                if info.profile != "classic":
+                    patch_widescreen_core(ws_dst / "core.tpa")
                 shutil.copyfile(
                     tmp / "setup-widescreen.exe", game / "setup-widescreen.exe"
                 )
                 weidu(game)
-            verify(game / "IWD2.exe", MODDED)
+            if want_fullhd and info.profile != "unknown":
+                verify(game / "IWD2.exe", expected_modded(info.profile))
             progress(4)
             if "rebuild" in jobs:
-                regenerate(game, tmp)
+                regenerate(game, tmp, info.profile)
             if "hud" in jobs:
-                center(game / "Override")
+                center(
+                    game / "Override",
+                    table=hud_table(info.profile) if info.profile != "unknown" else {},
+                )
             progress(5)
             if "online" in jobs:
                 shutil.copyfile(HERE / "bin/dplayx.dll", game / "dplayx.dll")
-            if plan(game):
+            post_info = inspect(game, allow_unknown=allow_unknown)
+            remaining = filter_jobs(
+                post_info.jobs, want_fullhd=want_fullhd, want_online=want_online
+            )
+            if info.profile == "unknown":
+                remaining -= {"hud"}
+            if remaining:
                 raise RuntimeError("Incomplete installation")
             (game / "IWD2-Online-Version.txt").write_text(
-                "IWD2 Online v1.5\n", encoding="ascii"
+                f"IWD2 Online v1.6 ({info.profile})\n", encoding="ascii"
             )
-            verify(game / "dplayx.dll", DLL)
+            if "online" in jobs:
+                verify(game / "dplayx.dll", DLL)
             paths(game, target)
             if os.path.lexists(target):
                 raise SystemExit("Destination already exists")

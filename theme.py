@@ -229,3 +229,114 @@ class Button(tk.Canvas):
             fill="#9c9585" if self.disabled else "#ffe1a3" if active else IVORY,
             font=font,
         )
+
+
+class Check(tk.Canvas):
+    """A keyboard-focusable classic checkbox row with right-aligned status."""
+
+    def __init__(self, parent, x, y, w, h, text, cmd, checked=True):
+        self.unit = parent.unit
+        self.W, self.H = parent.unit(w), parent.unit(h)
+        super().__init__(
+            parent,
+            width=self.W,
+            height=self.H,
+            bd=0,
+            highlightthickness=0,
+            takefocus=1,
+            bg="#151512",
+            cursor="hand2",
+        )
+        self.caption = text
+        self.status_text = "—"
+        self.status_color = GRAY
+        self.command = cmd
+        self.checked = checked
+        self.disabled = self.hot = False
+        parent.create_window(parent.unit(x), parent.unit(y), anchor="nw", window=self)
+        self.bind("<Enter>", lambda e: self._hover(True))
+        self.bind("<Leave>", lambda e: self._hover(False))
+        self.bind("<FocusIn>", lambda e: self.paint())
+        self.bind("<FocusOut>", lambda e: self.paint())
+        self.bind("<ButtonRelease-1>", self._click)
+        for event in ("<Return>", "<space>"):
+            self.bind(event, lambda e: self.toggle())
+        self.paint()
+
+    def _hover(self, hot):
+        self.hot = hot
+        self.paint()
+
+    def _click(self, event):
+        if not self.disabled and 0 <= event.x < self.W and 0 <= event.y < self.H:
+            self.focus_set()
+            self.toggle()
+
+    def toggle(self):
+        if not self.disabled:
+            self.checked = not self.checked
+            self.paint()
+            if self.command:
+                self.command()
+
+    def get(self):
+        return self.checked
+
+    def configure(self, state=None, text=None, status=None, status_color=None, **kwargs):
+        if state is not None:
+            self.disabled = state == "disabled"
+        if text is not None:
+            self.caption = text
+        if status is not None:
+            self.status_text = status
+        if status_color is not None:
+            self.status_color = status_color
+        super().configure(
+            cursor="arrow" if self.disabled else "hand2",
+            takefocus=not self.disabled,
+            **kwargs
+        )
+        self.paint()
+
+    def paint(self):
+        self.delete("all")
+        u = self.unit
+        w, h = self.W - 1, self.H - 1
+        active = not self.disabled and (self.hot or self.focus_get() == self)
+        border = "#ffdf91" if active else "#7a6f57" if self.checked else "#554e3f"
+        self.create_rectangle(
+            0, 0, w, h,
+            fill="#1f1e18" if active else "#151512",
+            outline=border,
+        )
+        bx, by, bs = u(10), (h - u(18)) // 2, u(18)
+        self.create_rectangle(
+            bx, by, bx + bs, by + bs,
+            fill="#0b0c0b",
+            outline="#ebcc91" if self.checked and not self.disabled else "#847961",
+        )
+        if self.checked:
+            self.create_text(
+                bx + bs // 2,
+                by + bs // 2,
+                text="✓",
+                fill="#99dda9" if not self.disabled else "#7f9984",
+                font=("Segoe UI Symbol", -u(14), "bold"),
+            )
+        label_color = "#9c9585" if self.disabled else (IVORY if self.checked else GRAY)
+        self.create_text(
+            bx + bs + u(10),
+            h // 2,
+            text=self.caption,
+            fill=label_color,
+            anchor="w",
+            font=("Georgia", -u(14), "bold" if self.checked else "normal"),
+        )
+        self.create_text(
+            w - u(8),
+            h // 2,
+            text=self.status_text,
+            fill="#7d776a" if self.disabled else self.status_color,
+            anchor="e",
+            font=("Segoe UI", -u(13)),
+        )

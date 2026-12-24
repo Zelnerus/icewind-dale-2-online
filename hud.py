@@ -3,8 +3,9 @@ from check import HUD, digest
 import struct, pathlib
 
 
-def center(root):
-    done = {name for name, pair in HUD.items() if digest(root / name) == pair[1]}
+def center(root, table=None):
+    table = HUD if table is None else table
+    done = {name for name, pair in table.items() if digest(root / name) == pair[1]}
     b = bytearray((root / "guiw10.chu").read_bytes())
 
     def get(fmt, o):

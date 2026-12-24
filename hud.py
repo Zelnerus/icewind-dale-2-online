@@ -1,8 +1,10 @@
 import zlib
+from check import HUD, digest
 import struct, pathlib
 
 
 def center(root):
+    done = {name for name, pair in HUD.items() if digest(root / name) == pair[1]}
     b = bytearray((root / "guiw10.chu").read_bytes())
 
     def get(fmt, o):
@@ -64,5 +66,6 @@ def center(root):
     if count != 99 or len(changes) != 9:
         raise ValueError("Unexpected HUD layout")
     for f, data in changes.items():
-        (root / f).write_bytes(data)
+        if f not in done:
+            (root / f).write_bytes(data)
     print("Centered", count, "HUD controls")

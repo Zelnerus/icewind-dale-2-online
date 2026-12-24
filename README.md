@@ -6,7 +6,7 @@
 
 ![Windows](https://img.shields.io/badge/Windows-x64-245680) ![IWD2](https://img.shields.io/badge/IWD2-2.01.101615-365372) ![HUD](https://img.shields.io/badge/1920×1080-Centered_HUD-177767)
 
-[**Download the Windows installer · v1.2**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.2/download/IWD2-Online-v1.2-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
+[**Download the Windows installer · v1.3**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.3/download/IWD2-Online-v1.3-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
 
 </div>
 
@@ -17,7 +17,7 @@ Host a TCP/IP game over a LAN or a shared Radmin VPN network. The installer crea
 ## Start a party
 
 1. Close the game. Each player downloads the same installer and selects the folder containing `IWD2.exe`. Use a short writable ASCII path such as `C:\Games\IWD2`. Allow space for a second copy and an internet connection for the two mods.
-2. Select **Install**. After all six checks turn green, click **Open folder** and start `IWD2.exe` from the new `-Online-1.2` folder.
+2. Select **Check setup**. Review the component list, then choose **Install** if anything is missing. After all six checks turn green, click **Open folder** and start `IWD2.exe` from the new `-Online-1.3` folder.
 3. Join the same trusted LAN or private VPN. In the game, choose **Game mode → Protocol → TCP/IP**.
 
 | Host | Joining player |
@@ -26,13 +26,19 @@ Host a TCP/IP game over a LAN or a shared Radmin VPN network. The installer crea
 
 Use the same game build and mods on every PC. Keep sessions on trusted networks. This transport does not encrypt game traffic. The installer does not change firewall rules. If necessary, allow the new game executable on the trusted network for TCP and UDP port **27272**. No public port forwarding is needed for a shared LAN.
 
+## Already have a partial setup?
+
+Select your active game folder. The installer recognizes the v1.0 networking module and keeps its settings. On a known 1080p build it checks nine HUD files individually. Old panels are centered once, missing panels are regenerated from local resources, and a missing network module can be installed without repatching graphics. A complete v1.2 setup needs no changes or downloads. Unknown DLLs or conflicting HUD files stop the update.
+
+The check covers known files. It does not test connectivity, firewall rules or every INI setting.
+
 ## Compatibility
 
 | Input | Installer behavior |
 | --- | --- |
 | Tested Russian 2.01.101615 EXE and local `Data` + `CD2\Data` | Checks the executable hash and data layout, then builds a copy |
 | Matching v1.0 online setup | Uses the same process, no intermediate patch required |
-| Recognized widescreen executable | Stops to avoid double patching |
+| Recognized widescreen executable | Keeps the EXE intact and checks each HUD resource and the network module |
 | Different executable, missing resources, other editions | Unsupported until verified. A matching version label alone is insufficient |
 
 The [checker](check.py) lists the exact accepted SHA-256. A match does not guarantee that other mods are compatible. Artwork and fonts retain their original pixel sizes. For rollback, launch the original game. Copy any new saves you want to keep before removing a modded folder.
@@ -47,6 +53,6 @@ The [checker](check.py) lists the exact accepted SHA-256. A match does not guara
 
 The installer downloads verified releases of [Gibberlings Three Widescreen v3.08](https://github.com/Gibberlings3/widescreen/releases/tag/v3.08) and [cnc-ddraw v7.1.0.0](https://github.com/FunkyFr3sh/cnc-ddraw/releases/tag/v7.1.0.0). [The HUD script](hud.py) shifts the original panels and hitboxes together by 448 pixels. [The network module](src/iwd2_dplayx.c) implements the DirectPlay calls used by this build.
 
-Online play was reported working on the original v1.0 setup. The v1.2 installer and generated files were tested locally. A complete multiplayer campaign with the new installer has not been verified.
+Online play was reported working on the original v1.0 setup. The v1.3 installer and generated files were tested locally. A complete multiplayer campaign with the new installer has not been verified.
 
 [Build instructions](BUILD.md) · [Third-party notices](NOTICES.txt)

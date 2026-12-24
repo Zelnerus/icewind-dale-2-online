@@ -13,3 +13,4 @@ build/
 dist/
 *.spec
 !download/IWD2-Online-v1.2-Setup.exe
+!download/IWD2-Online-v1.3-Setup.exe

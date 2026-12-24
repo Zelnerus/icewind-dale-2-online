@@ -15,6 +15,7 @@ from pathlib import Path
 from contextlib import redirect_stdout
 from io import StringIO
 from install import install
+from check import plan
 
 BG, PANEL, TEXT, DIM, ICE, GREEN, RED = (
     "#0c1826",
@@ -125,7 +126,7 @@ class Window:
         frame.pack()
         head = tk.Frame(frame, bg=BG)
         head.pack(fill="x")
-        label(head, "❄   ONLINE     /     v1.2", 10, ICE, True).pack(side="left")
+        label(head, "❄   ONLINE     /     v1.3", 10, ICE, True).pack(side="left")
         self.lang = button(head, tr("EN", "RU"), self.toggle)
         self.lang.pack(side="right")
         label(frame, "Icewind Dale II", 25, TEXT, True).pack(fill="x")
@@ -182,20 +183,20 @@ class Window:
         self.rows = []
         for title in tr(
             [
-                "Версия игры, данные и место на диске",
-                "Загрузка и проверка двух модов",
+                "Проверка версии и компонентов",
+                "Подготовка нужных файлов",
                 "Отдельная копия игры",
                 "Широкий экран и графика",
                 "Центровка нижних панелей",
-                "Установка сетевого модуля",
+                "Проверка сетевого модуля",
             ],
             [
-                "Game version, data and free space",
-                "Download and verify both mods",
+                "Game version and components",
+                "Prepare required files",
                 "Create a separate game copy",
                 "Configure widescreen and graphics",
                 "Center the bottom panels",
-                "Install multiplayer module",
+                "Verify multiplayer module",
             ],
         ):
             line = tk.Frame(box, bg=PANEL)
@@ -226,8 +227,8 @@ class Window:
         self.status = label(
             frame,
             tr(
-                "Будет создана соседняя папка с суффиксом -Online-1.2.\nПотребуется интернет. Исходная папка останется без изменений.",
-                "Creates a sibling folder ending in -Online-1.2.\nInternet required. Your original folder stays intact.",
+                "Сначала проверим установленные компоненты.\nИзменения применяются только к отдельной копии.",
+                "Check existing components first.\nChanges are applied only to a separate copy.",
             ),
             10,
             DIM,
@@ -243,7 +244,7 @@ class Window:
         )
         self.copy.pack(side="left")
         self.copy.configure(state="disabled")
-        self.start = button(foot, tr("Установить", "Install"), self.begin, True)
+        self.start = button(foot, tr("Проверить", "Check setup"), self.begin, True)
         self.start.pack(side="right")
         self.controls = [self.start, self.entry, self.browse, self.lang, self.opt]
 
@@ -345,7 +346,66 @@ class Window:
 
         return True
 
-    def begin(self):
+    def preview(self, source, jobs):
+        pop = tk.Toplevel(self.root)
+        pop.title(tr("Проверка компонентов", "Component check"))
+        pop.configure(bg=BG, padx=22, pady=20)
+        pop.resizable(False, False)
+        pop.transient(self.root)
+        pop.grab_set()
+        pop.bind("<Escape>", lambda event: pop.destroy())
+        label(pop, tr("Что изменится", "Planned changes"), 17, ICE, True).pack(
+            fill="x", pady=(0, 12)
+        )
+        for key, title in [
+            ("online", tr("Сетевой модуль", "Multiplayer")),
+            ("graphics", "cnc-ddraw"),
+            ("wide", "Full HD 1920 × 1080"),
+            ("hud", tr("Интерфейс по центру", "Centered HUD")),
+        ]:
+            line = tk.Frame(pop, bg=PANEL, padx=10, pady=7)
+            line.pack(fill="x", pady=2)
+            label(line, title, 11, TEXT).pack(side="left")
+            change = key in jobs
+            action = (
+                tr("Добавить", "Install") if change else tr("✓ Уже есть", "✓ Installed")
+            )
+            if key == "hud" and change and "wide" not in jobs:
+                action = tr("Исправить", "Repair")
+            label(line, action, 10, ICE if change else GREEN, True).pack(
+                side="right", padx=(24, 0)
+            )
+        note = (
+            tr("Потребуется интернет.", "Internet required.")
+            if jobs & {"graphics", "rebuild", "wide"}
+            else tr("Загрузка не нужна.", "No downloads required.")
+        )
+        label(
+            pop,
+            note
+            + "\n"
+            + tr("Новая копия", "New copy")
+            + " → "
+            + source.name
+            + "-Online-1.3",
+            10,
+            DIM,
+            wraplength=430,
+            justify="left",
+        ).pack(fill="x", pady=14)
+        row = tk.Frame(pop, bg=BG)
+        row.pack(fill="x")
+        button(row, tr("Отмена", "Cancel"), pop.destroy).pack(side="left")
+
+        def apply():
+            pop.destroy()
+            self.begin(jobs)
+
+        button(row, tr("Установить", "Install"), apply, True).pack(
+            side="right", padx=(30, 0)
+        )
+
+    def begin(self, expected=None):
         if self.game:
             os.startfile(self.game)
             return
@@ -360,10 +420,18 @@ class Window:
         self.copy.configure(
             text=tr("Скопировать отчёт", "Copy report"), command=self.copy_report
         )
-        self.start.configure(text=tr("Установка…", "Installing…"))
-        threading.Thread(target=self.worker, args=(source,), daemon=True).start()
+        self.start.configure(
+            text=(
+                tr("Установка…", "Installing…")
+                if expected
+                else tr("Проверка…", "Checking…")
+            )
+        )
+        threading.Thread(
+            target=self.worker, args=(source, expected), daemon=True
+        ).start()
 
-    def worker(self, source):
+    def worker(self, source, expected):
         output = StringIO()
 
         def step(i):
@@ -371,14 +439,24 @@ class Window:
             self.events.put(("step", i))
 
         step(0)
+        jobs = None
         try:
             with redirect_stdout(output):
-                game = install(source, step)
+                if expected is None:
+                    jobs = plan(source)
+                    if jobs:
+                        self.events.put(("preview", (source, jobs)))
+                        return
+                    game = source
+                    step(6)
+                else:
+                    game = install(source, step, expected)
             self.events.put(("done", game))
         except (Exception, SystemExit) as exc:
             self.events.put(("error", exc))
         finally:
-            self.events.put(("report", output.getvalue().split("Copying game")[0]))
+            if expected is not None or not jobs:
+                self.events.put(("report", output.getvalue().split("Copying game")[0]))
 
     def poll(self):
         while not self.events.empty():
@@ -398,8 +476,24 @@ class Window:
                     ),
                     fg=ICE,
                 )
+            elif kind == "preview":
+                self.busy = False
+                for widget in self.controls:
+                    widget.configure(state="normal")
+                self.start.configure(text=tr("Проверить", "Check setup"))
+                self.rows[0][0].paint("✓", GREEN)
+                self.meter.set(1 / 6)
+                self.counter.configure(text="1 / 6")
+                self.status.configure(
+                    text=tr(
+                        "Проверка завершена. Исходная игра не изменена.",
+                        "Check complete. No changes made.",
+                    ),
+                    fg=GREEN,
+                )
+                self.preview(*value)
             elif kind == "report":
-                self.report = "IWD2 Online v1.2\n" + value + self.result
+                self.report = "IWD2 Online v1.3\n" + value + self.result
                 self.copy.configure(state="normal")
                 if self.result != "OK":
                     details = [
@@ -415,7 +509,7 @@ class Window:
                             "Помоги исправить ошибку установки мода Icewind Dale II Online. Объясни вероятную причину и дай пошаговые безопасные проверки на русском. Сохрани оригинал игры и сохранения. Не предлагай отключать защиту, обходить проверку хеша или скачивать чужой EXE. Если сборка не поддерживается, объясни, что сообщить разработчику.",
                             "Help troubleshoot this Icewind Dale II Online installation. Explain likely causes and safe steps. Preserve the game and saves. Do not bypass hash checks, disable security or suggest replacement game executables. For an unsupported build, explain what to report.",
                         )
-                        + "\nhttps://github.com/Zelnerus/icewind-dale-2-online\nIWD2 Online v1.2 | Windows "
+                        + "\nhttps://github.com/Zelnerus/icewind-dale-2-online\nIWD2 Online v1.3 | Windows "
                         + platform.version()
                         + "\n"
                         + self.rows[self.current][1].cget("text")
@@ -434,11 +528,19 @@ class Window:
                 if kind == "done":
                     self.game = value
                     self.result = "OK"
+                    already = value == Path(self.path.get().strip().strip(chr(34)))
                     self.start.configure(text=tr("Открыть папку", "Open folder"))
                     self.status.configure(
-                        text=tr(
-                            "Готово! Запустите IWD2.exe из новой папки.",
-                            "Ready! Launch IWD2.exe from the new folder.",
+                        text=(
+                            tr(
+                                "Готово! Запустите IWD2.exe из новой папки.",
+                                "Ready! Launch IWD2.exe from the new folder.",
+                            )
+                            if not already
+                            else tr(
+                                "Все компоненты уже установлены. Изменения не нужны.",
+                                "All components already installed. No changes needed.",
+                            )
                         ),
                         fg=GREEN,
                     )
@@ -449,10 +551,13 @@ class Window:
                     self.start.configure(text=tr("Повторить", "Retry"))
                     msg = str(value)
                     hints = {
+                        "Unknown dplayx": "Неизвестный сетевой модуль. Замена отменена.",
+                        "Unknown ddraw": "Другой графический модуль. Замена отменена.",
+                        "Unknown HUD": "Обнаружены другие файлы интерфейса. Замена отменена.",
                         "Unsupported build": "Неизвестная версия или неполные данные игры.",
                         "Widescreen EXE": "Full HD уже установлен. Выберите исходную игру.",
                         "IWD2.exe missing": "Не найден IWD2.exe. Выберите папку игры.",
-                        "Destination": "Папка -Online-1.2 уже существует. Проверьте её перед повтором.",
+                        "Destination": "Копия -Online-1.3 уже есть. Выберите её через «Обзор» и повторите проверку.",
                         "Use a short": "Нужен короткий путь латиницей, например C:\\Games\\IWD2.",
                         "Insufficient": "Недостаточно места для копии игры.",
                         "Existing widescreen": "Найдена папка Widescreen. Выберите исходную игру.",

@@ -6,18 +6,18 @@
 
 ![Windows](https://img.shields.io/badge/Windows-x64-245680) ![IWD2](https://img.shields.io/badge/IWD2-2.01.101615-365372) ![HUD](https://img.shields.io/badge/1920×1080-Centered_HUD-177767)
 
-[**Download the Windows installer · v1.4**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.4/download/IWD2-Online-v1.4-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
+[**Download the Windows installer · v1.5**](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.5/download/IWD2-Online-v1.5-Setup.exe)　·　[**Инструкция на русском**](README.ru.md)　·　[Compatibility](#compatibility)
 
 </div>
 
 Host a TCP/IP game over a LAN or a shared Radmin VPN network. The installer creates a separate copy of Icewind Dale II with a native 1920×1080 viewport and a centered bottom interface. Your original installation stays in place.
 
-> **Bring your own game.** This unofficial mod contains no game executable, maps, artwork or saves. The Windows installer is unsigned. [Verify its SHA-256](SHA256SUMS.txt) or [run from source](BUILD.md).
+> **Bring your own game.** This unofficial mod contains no game executable, maps or saves. The Windows installer is unsigned. [Verify its SHA-256](SHA256SUMS.txt) or [run from source](BUILD.md).
 
 ## Start a party
 
 1. Close the game. Each player downloads the same installer and selects the folder containing `IWD2.exe`. Use a short writable ASCII path such as `C:\Games\IWD2`. Allow space for a second copy and an internet connection for the two mods.
-2. Select **Check setup**. Review the component list, then choose **Install in a copy** if needed. When setup finishes, click **Open folder** and start `IWD2.exe` from the new `-Online-1.4` folder.
+2. Use **Browse for folder** and select **Check setup**. Review the component list, then choose **Install in a copy** if needed. When setup finishes, click **Open folder** and start `IWD2.exe` from the new `-Online-1.5` folder.
 3. Join the same trusted LAN or private VPN. In the game, choose **Game mode → Protocol → TCP/IP**.
 
 | Host | Joining player |
@@ -51,8 +51,10 @@ The [checker](check.py) lists the exact accepted SHA-256. A match does not guara
 
 ## Credits & scope
 
+Version 1.5 uses an illustrated installer background and a custom menu frame. The Windows icon comes from the original Icewind Dale II game. The game and its trademarks belong to their respective owners. This is an unofficial fan project.
+
 The installer downloads verified releases of [Gibberlings Three Widescreen v3.08](https://github.com/Gibberlings3/widescreen/releases/tag/v3.08) and [cnc-ddraw v7.1.0.0](https://github.com/FunkyFr3sh/cnc-ddraw/releases/tag/v7.1.0.0). [The HUD script](hud.py) shifts the original panels and hitboxes together by 448 pixels. [The network module](src/iwd2_dplayx.c) implements the DirectPlay calls used by this build.
 
-Online play was reported working on the original v1.0 setup. The v1.4 installer and generated files were tested locally. A complete multiplayer campaign with the new installer has not been verified.
+Online play was reported working on the original v1.0 setup. The v1.5 installer and generated files were tested locally. A complete multiplayer campaign with the new installer has not been verified.
 
 [Build instructions](BUILD.md) · [Third-party notices](NOTICES.txt)

@@ -14,18 +14,19 @@ from tkinter import filedialog
 
 import customtkinter as ct
 
+from theme import Menu, Text, Button, SKIN, IVORY, GOLD, GRAY, GREEN, SALMON
 from check import plan
 from install import install, destination, preflight
 
-ct.set_appearance_mode("light")
+ct.set_appearance_mode("dark")
 BG, WHITE, INK, MUTED, LINE, RED, ACCENT = (
-    "#f0eeec",
-    "#ffffff",
-    "#121212",
-    "#605e5c",
-    "#e7e5e3",
-    "#b4311c",
-    "#d43e24",
+    "#141412",
+    "#25241e",
+    IVORY,
+    GRAY,
+    "#847961",
+    SALMON,
+    "#644427",
 )
 STEPS = [
     ("Проверяем файлы игры", "Checking game files"),
@@ -69,8 +70,8 @@ ERRORS = [
     ),
     (
         "Destination",
-        "Копия -Online-1.4 уже есть. Выберите её через «Обзор» и повторите проверку.",
-        "An -Online-1.4 copy exists. Browse to it and check again.",
+        "Копия -Online-1.5 уже есть. Выберите её через «Выбрать папку» и повторите проверку.",
+        "An -Online-1.5 copy exists. Browse to it and check again.",
     ),
     (
         "Use a short",
@@ -122,8 +123,8 @@ def describe(exc, step):
         )
     if isinstance(exc, FileNotFoundError) and step == 0:
         return (
-            "Папка не найдена. Выберите её через «Обзор».",
-            "Folder not found. Use Browse to select it.",
+            "Папка не найдена. Выберите её через «Выбрать папку».",
+            "Folder not found. Select a folder again.",
         )
     if step == 1:
         return (
@@ -169,7 +170,7 @@ def prompt(exc, step, log, lang):
         [
             intro,
             "https://github.com/Zelnerus/icewind-dale-2-online",
-            "v1.4  /  Windows " + platform.version(),
+            "v1.5  /  Windows " + platform.version(),
             STEPS[step][lang],
             describe(exc, step)[lang],
             type(exc).__name__ + (f" ({code})" if isinstance(code, int) else ""),
@@ -178,7 +179,7 @@ def prompt(exc, step, log, lang):
     )
 
 
-def card(parent, color=WHITE, radius=21):
+def card(parent, color=WHITE, radius=2):
     return ct.CTkFrame(parent, fg_color=color, corner_radius=radius, border_width=0)
 
 
@@ -187,7 +188,7 @@ def txt(parent, text, size=14, color=INK, bold=False, **kw):
         parent,
         text=text,
         text_color=color,
-        font=("Segoe UI", size, "bold" if bold else "normal"),
+        font=("Georgia", size, "bold" if bold else "normal"),
         anchor="w",
         justify="left",
         height=size + 6,
@@ -195,19 +196,21 @@ def txt(parent, text, size=14, color=INK, bold=False, **kw):
     )
 
 
-def btn(parent, text, cmd, width=126, color=INK, height=42):
+def btn(parent, text, cmd, width=126, color="#423d31", height=42):
     return ct.CTkButton(
         parent,
         text=text,
         command=cmd,
         width=width,
         height=height,
-        corner_radius=height // 2,
-        font=("Segoe UI", 14, "bold"),
-        text_color=WHITE,
+        corner_radius=2,
+        border_color=LINE,
+        border_width=1,
+        font=("Georgia", 14, "bold"),
+        text_color=IVORY,
         text_color_disabled="#dfdcd9",
         fg_color=color,
-        hover_color="#b33620" if color == ACCENT else "#373737",
+        hover_color="#706045",
     )
 
 
@@ -226,8 +229,9 @@ class Window:
         self.step = 0
         self.report = ""
         self.path.trace_add("write", self.reset)
-        root.title("Icewind Dale II Online   /   1.4")
+        root.title("Icewind Dale II Online   /   1.5")
         root.configure(bg=BG)
+        root.iconbitmap(str(SKIN / "icewind.ico"))
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.draw()
@@ -250,114 +254,68 @@ class Window:
 
     def draw(self):
         t = self.tr
-        self.main = card(self.root, BG, 0)
-        self.main.pack(padx=16, pady=16)
-        hero = card(self.main, INK)
-        hero.pack(fill="x")
-        top = card(hero, INK, 0)
-        top.pack(fill="x", padx=22, pady=(15, 1))
-        badge = card(top, "#e3482c", 14)
-        badge.pack(side="left", padx=(0, 9))
-        emblem = txt(badge, "II", 15, WHITE, True, width=28)
-        emblem.configure(anchor="center")
-        emblem.pack(pady=3)
-        txt(top, "ONLINE   /   1.4", 13, WHITE, True).pack(side="left")
-        self.langbtn = btn(top, t("EN", "RU"), self.toggle, 51, "#292929", 30)
-        self.langbtn.pack(side="right")
-        txt(hero, "Icewind Dale II", 34, WHITE, True).pack(anchor="w", padx=22)
-        txt(
-            hero,
-            t(
-                "Сетевая игра   /   Full HD   /   Интерфейс по центру",
-                "Multiplayer   /   Full HD   /   Centered HUD",
-            ),
-            14,
-            "#d1cfcd",
-        ).pack(anchor="w", padx=23, pady=(2, 18))
-        folder = card(self.main)
-        folder.pack(fill="x", pady=(12, 0))
-        txt(folder, t("Папка игры", "Game folder"), 17, INK, True).pack(
-            anchor="w", padx=21, pady=(14, 8)
+        c = self.main = Menu(self.root)
+        u = c.unit
+        Text(c, 798, 101, t("Установка мода", "Mod installation"), 23, GOLD, bold=True)
+        c.rule(127)
+        Text(c, 798, 149, t("Папка игры", "Game folder"), 17)
+        c.create_rectangle(
+            u(624), u(167), u(972), u(202), fill="#0b0c0b", outline="#978969"
         )
-        bar = card(folder, WHITE, 0)
-        bar.pack(fill="x", padx=18, pady=(0, 16))
-        self.entry = ct.CTkEntry(
-            bar,
-            width=416,
-            height=42,
-            corner_radius=13,
-            fg_color="#f5f4f3",
-            border_width=1,
-            border_color=LINE,
-            text_color=INK,
-            font=("Segoe UI", 14),
+        self.entry = tk.Entry(
+            c,
+            bd=0,
+            highlightthickness=1,
+            highlightbackground="#191b18",
+            highlightcolor=GOLD,
+            insertbackground=IVORY,
+            fg=IVORY,
+            bg="#0b0c0b",
+            disabledbackground="#171711",
+            disabledforeground=GRAY,
+            selectbackground="#5c472e",
+            font=("Segoe UI", -u(15)),
             textvariable=self.path,
         )
-        self.entry.pack(side="left", fill="x", expand=True)
+        c.create_window(u(798), u(184), window=self.entry, width=u(336), height=u(28))
         self.entry.bind(
             "<Return>", lambda _: self.action() if self.state != "ready" else None
         )
-        self.browse = btn(bar, t("Обзор…", "Browse…"), self.choose, 112)
-        self.browse.pack(side="right", padx=(10, 0))
-        box = card(self.main)
-        box.pack(fill="x", pady=(12, 0))
-        h = card(box, WHITE, 0)
-        h.pack(fill="x", padx=21, pady=(14, 7))
-        txt(h, t("Компоненты", "Components"), 17, INK, True).pack(side="left")
-        self.total = txt(h, "", 13, MUTED)
-        self.total.pack(side="right")
+        self.browse = Button(
+            c, 624, 211, 348, 39, t("Выбрать папку", "Browse for folder"), self.choose
+        )
+        c.rule(267)
+        self.total = Text(c, 798, 288, "", 17, GOLD, bold=True)
         self.rows = {}
         for i, (k, name) in enumerate(
             zip(
                 ("online", "graphics", "wide", "hud"),
                 (
                     t("Сетевая игра", "Multiplayer"),
-                    t("Графика · cnc-ddraw", "Graphics · cnc-ddraw"),
-                    "Full HD · 1920 × 1080",
-                    t("Нижняя панель по центру", "Centered HUD"),
+                    t("Графика", "Graphics") + " · cnc-ddraw",
+                    "1920 × 1080",
+                    t("Панель по центру", "Centered HUD"),
                 ),
             )
         ):
-            row = card(box, WHITE, 0)
-            row.pack(fill="x", padx=20, pady=(0, 12 if i == 3 else 0))
-            icon = txt(row, "○", 17, MUTED, True, width=25)
-            icon.pack(side="left", pady=6)
-            txt(row, name, 14, INK, True).pack(side="left", padx=5)
-            status = txt(row, "", 14, MUTED)
-            status.pack(side="right")
+            y = 320 + i * 30
+            icon = Text(c, 634, y, "", 15, GRAY, family="Segoe UI Symbol")
+            Text(c, 651, y, name, 16, IVORY, "w")
+            status = Text(c, 969, y, "", 15, GRAY, "e")
             self.rows[k] = icon, status
-            if i < 3:
-                ct.CTkFrame(box, height=1, fg_color=LINE, corner_radius=0).pack(
-                    fill="x", padx=20
-                )
-        self.meter = ct.CTkProgressBar(
-            self.main,
-            height=5,
-            fg_color="#dad7d3",
-            progress_color=ACCENT,
-            corner_radius=3,
+        self.meter = c.progress()
+        self.note = Text(c, 798, 477, "", 15, GRAY, width=348, family="Segoe UI")
+        self.start = Button(c, 624, 517, 348, 45, "", self.action, True)
+        self.langbtn = Button(
+            c, 624, 572, 113, 39, t("English", "Русский"), self.toggle
         )
-        self.meter.pack(fill="x", padx=5, pady=(14, 7))
-        self.note = txt(self.main, "", 14, MUTED, wraplength=552)
-        self.note.configure(height=46)
-        self.note.pack(anchor="w", padx=6)
-        foot = card(self.main, BG, 0)
-        foot.pack(fill="x", pady=(9, 0))
-        self.helpbtn = btn(
-            foot, t("Как спросить ChatGPT", "Ask ChatGPT for help"), self.help, 202
-        )
-        self.start = btn(foot, "", self.action, 213, ACCENT, 46)
-        self.start.pack(side="right")
+        self.helpbtn = Button(c, 744, 572, 228, 39, "", self.close)
         self.render()
         self.entry.xview_moveto(1)
 
     def toggle(self):
         self.lang = 1 - self.lang
-        # CTkEntry 5.2.2 leaves a Tcl trace bound to the old entry.
-        for modes, callback in self.path.trace_info():
-            self.path.trace_remove(modes, callback)
         self.main.destroy()
-        self.path.trace_add("write", self.reset)
         self.draw()
 
     def reset(self, *args):
@@ -379,7 +337,11 @@ class Window:
         busy = self.state == "busy"
         for widget in (self.entry, self.browse, self.langbtn, self.start):
             widget.configure(state="disabled" if busy else "normal")
-        self.helpbtn.pack_forget()
+        self.helpbtn.configure(
+            state="disabled" if busy else "normal",
+            text=t("Выход", "Exit"),
+            command=self.close,
+        )
         known = self.jobs is not None
         changes = 0
         for key, (icon, status) in self.rows.items():
@@ -388,7 +350,7 @@ class Window:
             )
             changes += int(needed)
             if not known:
-                mark, word, color = "○", t("Не проверено", "Not checked"), MUTED
+                mark, word, color = "◇", "—", MUTED
             elif needed:
                 repair = (key == "hud" and "wide" not in self.jobs) or (
                     key == "graphics" and key not in self.jobs
@@ -399,11 +361,12 @@ class Window:
                     RED,
                 )
             else:
-                mark, word, color = "✓", t("Установлено", "Installed"), "#216344"
+                mark, word, color = "✓", t("Установлено", "Installed"), GREEN
             icon.configure(text=mark, text_color=color)
             status.configure(text=word, text_color=color)
         self.total.configure(
-            text=(t("Установлено", "Installed") + f"  {4-changes} / 4") if known else ""
+            text=t("Компоненты", "Components")
+            + (f"   {4-changes} / 4" if known else "")
         )
         self.meter.set(self.step / 6)
         color = MUTED
@@ -414,14 +377,17 @@ class Window:
             caption = t("Проверить снова", "Check again")
             color = RED
             note = describe(self.failure, self.step)[self.lang]
-            self.helpbtn.pack(side="left")
+            self.helpbtn.configure(
+                text=t("Как спросить ChatGPT", "Ask ChatGPT for help"),
+                command=self.help,
+            )
         elif self.state == "ready":
             caption = t("Установить в копию", "Install in a copy")
             online = bool(self.jobs & {"wide", "graphics", "rebuild"})
             note = (
                 t(
-                    "Создадим папку рядом с игрой. Оригинал останется без изменений.",
-                    "A new folder will be created beside the original game.",
+                    "Создадим копию рядом с игрой.",
+                    "A copy will be created beside the game.",
                 )
                 + "\n"
                 + (
@@ -523,6 +489,7 @@ class Window:
         pop = tk.Toplevel(self.root)
         pop.title(t("Помощь с ошибкой", "Error details"))
         pop.configure(bg=BG)
+        pop.iconbitmap(str(SKIN / "icewind.ico"))
         pop.resizable(False, False)
         pop.transient(self.root)
         pop.grab_set()
@@ -579,12 +546,4 @@ if __name__ == "__main__":
     ctypes.windll.user32.SetProcessDPIAware()
     root = tk.Tk()
     window = Window(root)
-    root.update_idletasks()
-    scale = min(
-        1,
-        (root.winfo_screenheight() - 96) / root.winfo_reqheight(),
-        (root.winfo_screenwidth() - 72) / root.winfo_reqwidth(),
-    )
-    if scale < 1:
-        ct.set_widget_scaling(scale)
     root.mainloop()

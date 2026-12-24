@@ -129,7 +129,7 @@ INCLUDE ~widescreen/lib/patch_mos.tpa~
 
 
 def destination(source):
-    return source.with_name(source.name + "-Online-1.4")
+    return source.with_name(source.name + "-Online-1.5")
 
 
 def preflight(source, target):
@@ -209,7 +209,7 @@ def install(source, progress=lambda step: None, expected=None):
             if plan(game):
                 raise RuntimeError("Incomplete installation")
             (game / "IWD2-Online-Version.txt").write_text(
-                "IWD2 Online v1.4\n", encoding="ascii"
+                "IWD2 Online v1.5\n", encoding="ascii"
             )
             verify(game / "dplayx.dll", DLL)
             paths(game, target)

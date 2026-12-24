@@ -11,6 +11,8 @@
 <br>
 
 [![Download Installer v1.7](https://img.shields.io/badge/⬇_Download_Installer-v1.7_(Windows_x64)-1f6feb?style=for-the-badge)](https://github.com/Zelnerus/icewind-dale-2-online/raw/refs/tags/v1.7/download/IWD2-Online-v1.7-Setup.exe)
+&nbsp;
+[![VirusTotal](https://img.shields.io/badge/VirusTotal-Scan_v1.7-394EFF?style=for-the-badge&logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/f84029777b8fd9b700f1308ebae302e32eda200cea09fa19f866617ad5007fb8)
 
 [![Инструкция целиком · Русский](https://img.shields.io/badge/🇷🇺_Инструкция_целиком-Русский-2ea44f?style=for-the-badge)](README.ru.md)
 &nbsp;
